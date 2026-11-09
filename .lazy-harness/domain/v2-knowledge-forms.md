@@ -117,6 +117,35 @@ User direction: "주어 프롬프트에서도 막으면 되지 않나?? 이 단�
 - Evidence (direct Jev path as calibrate_ddd.py, outside the run ledger, $0.004221168): current DDD2 passed Medivance .60/.62 and 메디밴스 .82; the clause rejects them (.34/.22/.44), keeps Sentry .94 / OpenRouter .91 / Toss Payments .93, and keeps the 56-case calibration at 53/56 and 52/56 (previous fresh 52). Context-free hypothetical services (물류 플랫폼 .54, Bookly .70) remain ambiguous from one sentence. Earlier variants: clause without examples had no effect; host data in the state rejected Medivance (.20) but not 메디밴스 (.55).
 - Implemented: `scale-04/ddd_criterion.py#DDD_BODY` (shared by the DDD2 judge and `DDD_FOR_AUTHOR`), `CALIBRATED_SHA256 = b2f3187aa770e2a7b07fdc3d26fde6f00528a109523e328451dd878fa50052fa` (user-approved re-pin; evidence `scale-04/ddd-calibration-task381.json`), `#DOMAIN_CRITERION` (the service is the container, not a domain), extraction rule in `scale-04/active_worker.py#PROMPTS[extract]` and `place_write.py#JUDGE_TASK` (`active-worker-prompt/6`). Protected by `scale-04/test_judge_chunks_offline.py` (frozen hash) and `test_numbered_domain_offline.py`.
 
+## Task382 user-confirmed: a new domain must not be a catch-all (2026-11-07)
+
+User confirmation: "좋아 추천대로 해보자 우선" (approval dc667081) after run24 created `진료` ("환자와 예약, 진료 일정 등 의료 서비스 제공과 관련된 업무") from a term definition whose owner was the generic `입력 필드`; containment of the proposal in existing domains was only 예약 .20 / 진료기록 .15, so it passed and then attracted six AutocompleteInput units.
+
+- Before creating a domain, containment is checked in BOTH directions against every existing domain: the proposal inside an existing domain (≥ .7 reuse, ≥ .3 HOLD; unchanged) and the proposal containing or largely overlapping an existing domain (any ≥ .3 HOLD). A catch-all that swallows existing contexts is never created.
+- Implemented as `experiments/v2-knowledge-module-runner-01/scale-04/place_write.py#DOMAIN_OVERLAP_QUESTION` asked with `score_many` over the full catalog after the coverage check (trace `domain_overlap_checks`; HOLD reason "new domain overlaps an existing domain (>=0.3)"). Neutral fixed example: with 물류(배송·창고) existing, "운영(배송·재고·인사)" overlaps, "인사" does not. Protected by `scale-04/test_place_write_offline.py` and `test_active_worker_offline.py` (fakes answer the new question).
+
+## Task383 user-confirmed: structure follows full DDD, operation follows our rules (2026-11-07)
+
+User direction (same day): "이미 메모리로 활용될건데 우선 지금은 구조 완성하는거에 집중해" — this module is intended to serve as agent memory beyond development; generalization (temporal validity, episodic layer, confidence, forgetting) is deferred, and current work focuses on completing the DDD structure (shared-component home, subdomain classification, context map, organizer).
+
+User confirmation: "1대로 가자" (direction 1) after the discussion of umbrella domains and DDD coverage; the user also restated the goal: "지속적으로 자동으로 돌게 되는데 신뢰도있게 돌고 우리가 원하는 정보를 제대로 찾고 수정하고 삭제하고 관리가 가능해야하는게 목표".
+
+- Goal criterion for every placement rule: under continuous automatic operation, the wanted knowledge can be reliably found, updated, deleted and managed — not how tidy the map looks now.
+- Structure follows DDD strategic design in full: domain = bounded context, subject = entity/aggregate, aliases/terms = ubiquitous language; still missing and to be added: subdomain classification (core/supporting/generic) as a navigation layer above domains, a context map (relations such as "uses" between contexts), and a home for shared components (shared kernel / generic subdomain).
+- Storage stays single-placement (domain › subject, one location per unit) so update/delete stay certain; groupings above domains and cross-context relations are links, never extra copies. Same-level catch-all domains stay forbidden (Task382).
+- Operation follows our rules where DDD is silent: automatic create/merge/split/retire, knowledge kinds beyond entity facts (decision, rationale, procedure, constraint, term), retrieval, duplicate prevention (`is_new`), history, source provenance.
+- Mechanism: the existing vector top-K + Jev(+none) choose-or-create engine is reused for each new use (upper grouping, context-map links, merge candidates), but every use needs its own question, calibration examples and code safeguards (verbatim checks, provenance, no-replay, budgets); order dependence is corrected later by the organizing role.
+
+## Task385 user-confirmed: umbrella proposals become upper groupings (2026-11-07)
+
+User confirmation: "추천대로 해보자" after run26 showed the domain-name step proposing umbrella names (진료, 의료, 환자관리, 병원운영, ...) that the Task382 overlap check correctly blocked, leaving 13 units held.
+
+- When a new-domain proposal covers or largely overlaps existing domains (any overlap ≥ .3), it is NOT created as a same-level domain. It is recorded as an upper-grouping candidate (DDD subdomain-classification layer: link only, existing domains stay below it, no knowledge moved or copied).
+- The unit is then placed into the covered existing domain its owner entity belongs to (`DOMAIN_MEMBERSHIP_QUESTION` over the covered domains, best ≥ .7); if no covered domain owns it, it stays a HOLD with the reason "no covered child owns the unit".
+- The domain-name prompt names a shared feature/component by its own shared-kernel context, never by an umbrella over the businesses that use it (neutral example: Button·Modal used by many screens → 디자인시스템).
+- Upper-grouping candidates are only collected in stage reports for now (`stagewise.run_place` → `umbrella_candidates`); a stored upper layer is a later organizing-role decision.
+- Implemented: `scale-04/place_write.py#_place_identity_legacy` (trace `umbrella_candidate`, `umbrella_child_checks`, `umbrella_child`), `scale-04/stagewise.py#summary/#run_place`, `scale-04/active_worker.py#PROMPTS[domain-name]` (`active-worker-prompt/7`). Protected by `scale-04/test_umbrella_offline.py`.
+
 ## Implementation map
 - `experiments/v2-knowledge-module-runner-01/knowledge_forms.py#declaration/#identity/#source_owner/#canonical_source/#read` — closed form, stable identity, source-owner evidence and logical canonical read.
 - `experiments/v2-knowledge-module-runner-01/scale-04/place_write.py#place_identity/#validate_fact` — form-specific source admission and original clause/antecedent provenance.
