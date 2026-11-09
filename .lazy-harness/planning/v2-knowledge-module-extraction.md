@@ -29,11 +29,11 @@
 
 ## Purpose and confirmation
 
-User (2026-11-07): the knowledge module is extracted so it can be driven better through issues and PRs, following the monitoring precedent (`lazy-dinosaur/lazy-harness-monitoring`: umbrella issue #1 with phases, PR #2 `Refs #1` with Summary / Decisions / Verification). "좋아 그렇게 제대로 진행해줘" accepted the proposed path with the recommended choices: **private repository** (test sources S002/S003/R01 come from Medivance documents) and **start the extraction now**, moving the remaining stage verification into the new repository's issues. Creating the GitHub repository and issues still waits for the user to review the drafts below.
+...zy-dinosaur/lazy-harness-monitoring`: umbrella issue #1 with phases, PR #2 `Refs #1` with Summary / Decisions / Verification). "좋아 그렇게 제대로 진행해줘" accepted the proposed path with the recommended choices: ~~private repository~~ → corrected to a **public repository** (host-derived test sources stay out; neutral/synthetic fixtures only) and **start the extraction now**, moving the remaining stage verification into the new repository's issues. Creating the GitHub repository and issues still waits for the user to ...
 
 ## Repository and umbrella issue (created 2026-11-07, user "좋아 진행해줘 얼른")
 
-- Repository: https://github.com/lazy-dinosaur/lazy-harness-knowledge (private=true, auto-initialized).
+- Repository: https://github.com/lazy-dinosaur/lazy-harness-knowledge (auto-initialized; created private, switched to **public** the same day on user correction "비공개 말고 오픈으로 해줘야지" — host-derived sources S002/S003/R01 are never committed there and copied fixtures must be neutral/synthetic; real-host measurement stays in lazy-harness).
 - Umbrella issue #1: https://github.com/lazy-dinosaur/lazy-harness-knowledge/issues/1 — phases P0–P5 as drafted below (P4 = module port contracts + fake conformance tests; pi-fabric implementation is lazy-harness work).
 - Local clone: `/home/lazydino/dev/lazy-harness-knowledge` (default branch `master`; repo-local git identity copied from lazy-harness commits). P0 draft PR (branch `p0-structure`, commit `5fecc11`: README layers/boundaries, MIGRATION.md order, .gitignore keeping result data out): https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/2
 
