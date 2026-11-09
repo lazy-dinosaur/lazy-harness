@@ -155,6 +155,14 @@ User confirmation: "좋아 진행해 해줘봐" (decision 1 of the run28 review:
 - Neutral fixed examples: 디자인시스템(공통 Button·Modal) with existing 물류 → uses; 운영(배송·재고·인사) with existing 물류 → covers.
 - Implemented in `experiments/v2-knowledge-module-runner-01/scale-04/place_write.py#DOMAIN_USES_QUESTION/#_place_identity_legacy` and `scale-04/stagewise.py#summary` (`uses`). Protected by `scale-04/test_umbrella_offline.py#test_shared_kernel_that_is_only_used_is_created_with_a_uses_link`.
 
+## Task390 user-confirmed: covered = strong overlap or reverse containment (2026-11-07)
+
+User confirmation: "추천대로 해줘 우선" after the Task389 probes (overlap .3-.5 is relatedness noise against technical domains such as 아키텍처/설정; no threshold separates catch-alls).
+
+- An existing domain with overlap ≥ .3 is only a suspect. It counts as covered when overlap ≥ .5 OR the reverse-containment question (`DOMAIN_UMBRELLA_QUESTION`: the existing domain's whole scope becomes a sub-area of the proposal) is ≥ .5. Then the Task387 uses filter and the Task385 umbrella flow apply unchanged.
+- Measured on 37 recorded proposals / 81 pairs: shared-kernel 6/6 and new-business 12/12 no longer blocked; catch-alls 12/19 blocked, 7 pass (환자관리 5 — near-synonym of 고객, accepted as a later merge case for the organizing role; 병원운영 1; 병원관리 1). The catch-all/shared/business labelling of the probe was the agent's and was accepted with this choice.
+- Implemented in `experiments/v2-knowledge-module-runner-01/scale-04/place_write.py#DOMAIN_UMBRELLA_QUESTION/#_place_identity_legacy` (trace `domain_umbrella_checks`). Protected by `scale-04/test_umbrella_offline.py` (weak overlap without containment → created; with containment → umbrella). Probe evidence `.local/stagewise/domain-umbrella-probe-result.json`.
+
 ## Implementation map
 - `experiments/v2-knowledge-module-runner-01/knowledge_forms.py#declaration/#identity/#source_owner/#canonical_source/#read` — closed form, stable identity, source-owner evidence and logical canonical read.
 - `experiments/v2-knowledge-module-runner-01/scale-04/place_write.py#place_identity/#validate_fact` — form-specific source admission and original clause/antecedent provenance.
