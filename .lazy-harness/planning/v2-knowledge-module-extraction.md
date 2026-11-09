@@ -69,6 +69,14 @@ Recorded in the new repository's `MIGRATION.md` (commit 7b63eba):
      These are carried as known failures, each to be fixed or dropped with a reason, not copied as silently failing.
 
 
+## Step 2 — packages/core moved (2026-11-07, user "진행해줘 제대로")
+
+- PR #3 (draft, stacked on #2, branch `core-migration`): 95 source modules + 10 test files + `migrations/` under `packages/core` of `lazy-dinosaur/lazy-harness-knowledge`; the g16 source folder was not modified.
+- Changes while moving: removed the history `ExecutionReceipt` dispatch in `source_role_contract.verified` (history modules `task314_*`…`task318_*` stay in lazy-harness); host/container ids → `knowledge-local`; worker-root guard opt-in via `LH_KNOWLEDGE_WORKER_ROOT`; user paths removed from SQL comments; `migrations/*.sha256` (lazy-harness DB application evidence) not shipped; `templates.py` schema path and the plan code-hash key follow the new layout.
+- Public-repository neutralization: the host's confirmed ten-area catalog became a neutral example list; host phrases in test sentences replaced (`AI응대`→`AI상담`, `예약관리`→`주문관리`, `맥락 검색`→`문서 검색`, `예약시트`→`일정표`, `공급단위`→`포장단위`, hospital examples → customer examples); the host-derived calibration gold (`compare.py`, `compare2.py`, `results2.json`) and the host-phrase leak guard test stay in lazy-harness (the guard lists host phrases, so lazy-harness owns it and runs it over the module checkout). Generic words (예약, 채팅, 고객, …) remain as neutral examples.
+- Result: `python3 -m pytest -q packages/core/tests` → 150 passed, 2 skipped (need experiment inputs → `packages/eval` with synthetic fixtures), 1 expected failure (source-folder failure `KeyError 'judgement_body'`).
+- Residual: commit `7b63eba` on public branch `p0-structure` (MIGRATION P0 findings) still contains the host id prefix and a user path in its text; the tip was fixed in `1d6f3e5`/`10350a3`. Removing it from history needs a force push — user decision.
+
 ## Target layout (same shape as monitoring)
 
 | Path | Owns | From |
