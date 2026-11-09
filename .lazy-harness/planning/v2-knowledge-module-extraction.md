@@ -84,6 +84,11 @@ Recorded in the new repository's `MIGRATION.md` (commit 7b63eba):
 - Node replay test (`test_active_worker_host_offline.mjs`) runs through `hosts/pi/tests/test_node_hosts.py` against the installed Pi runtime with Python-built packets (skipped without Pi); the writer replay test is skipped because its capture producer (`caller-capture.json`) was not found in the source folder. Core tests install process-wide offline guards, so `run-tests.sh` runs each package in its own process.
 - Result: core 150 passed / 2 skipped / 1 xfailed; hosts/pi 1 passed / 1 skipped.
 
+## Step 4 — packages/eval split, designed as sub-issue #6 (2026-11-07, user "추천대로 진행해줘")
+
+- Sub-issue https://github.com/lazy-dinosaur/lazy-harness-knowledge/issues/6 (linked under #1): the split is a structural change, not a move. Findings (AST): `prepare.py` mixes run-scope configuration with experiment-input preparation; `pipeline.py` (967 lines, 29 functions) is used as a library by 7 core modules through 11 functions (`absorbed_unit`, `adapters`, `checked_facts`, `disposition`, `generation_packet`, `generation_report`, `generation_task`, `maintain`, `packet_model`, `readback`, `source_home`) while also holding experiment orchestration/CLI; `place_write_absorb` uses `precompute.assert_completed`, `area_catalog` uses `prepare.inputs`; `scope_home` creates run state inside the source folder.
+- Order: (1) run scopes → `scopes.py` — done, PR #7 (branch `eval-scopes`, `e6e7eb1`, stacked on #5, behaviour unchanged, `prepare` re-exports); (2) move the 11 core-used functions out of `pipeline.py`; (3) cut core → `precompute`/`prepare.inputs`; (4) move experiment modules to `packages/eval` (eval → core only); (5) configurable run-state home (default `.state/`, gitignored) and experiment inputs supplied from outside the repository; (6) revive the 2 skipped tests with synthetic fixtures. Each step keeps `./run-tests.sh` green.
+
 ## Target layout (same shape as monitoring)
 
 | Path | Owns | From |
