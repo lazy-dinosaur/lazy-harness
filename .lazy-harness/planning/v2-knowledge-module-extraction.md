@@ -14,7 +14,7 @@
   - managing knowledge-module work through issues and PRs
 - Must:
   - move only source, tests and the fixtures those tests need; keep records and evidence in lazy-harness `.lazy-harness/`
-  - keep `packages/core` pi-fabric-free; put any Fabric connector in `hosts/pi-fabric` with an exact pinned version and public exports only
+  - keep the whole module repository pi-fabric-free (no pi-fabric in any package.json); the module owns its port contracts and conformance tests with fakes, and the pi-fabric implementation lives in lazy-harness (composition layer), which alone pins pi-fabric
   - keep each migration step's own tests green before the next step
   - show the repository/issue drafts to the user before creating anything on GitHub
 - Must not:
@@ -31,6 +31,12 @@
 
 User (2026-11-07): the knowledge module is extracted so it can be driven better through issues and PRs, following the monitoring precedent (`lazy-dinosaur/lazy-harness-monitoring`: umbrella issue #1 with phases, PR #2 `Refs #1` with Summary / Decisions / Verification). "좋아 그렇게 제대로 진행해줘" accepted the proposed path with the recommended choices: **private repository** (test sources S002/S003/R01 come from Medivance documents) and **start the extraction now**, moving the remaining stage verification into the new repository's issues. Creating the GitHub repository and issues still waits for the user to review the drafts below.
 
+## Repository and umbrella issue (created 2026-11-07, user "좋아 진행해줘 얼른")
+
+- Repository: https://github.com/lazy-dinosaur/lazy-harness-knowledge (private=true, auto-initialized).
+- Umbrella issue #1: https://github.com/lazy-dinosaur/lazy-harness-knowledge/issues/1 — phases P0–P5 as drafted below (P4 = module port contracts + fake conformance tests; pi-fabric implementation is lazy-harness work).
+- Local clone: `/home/lazydino/dev/lazy-harness-knowledge` (default branch `master`; repo-local git identity copied from lazy-harness commits). P0 draft PR (branch `p0-structure`, commit `5fecc11`: README layers/boundaries, MIGRATION.md order, .gitignore keeping result data out): https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/2
+
 ## P0 inventory (read-only, cost 0)
 
 Python import closure from `scale-04/place_write.py`, `stagewise.py`, `active_worker.py`, `pipeline.py` and the 8 green offline test files, resolved over the runner root, `scale-04/`, `subject-criteria-01/`, `fragmenter/` (AST, `/tmp/lh-closure.py`):
@@ -45,7 +51,7 @@ Python import closure from `scale-04/place_write.py`, `stagewise.py`, `active_wo
 |---|---|---|
 | `packages/core` | placement and judgement engine, criteria, store contracts | `scale-04/place_write*.py`, `ddd_criterion.py`, `stagewise.py` core parts, root `store*.py`, `knowledge_forms.py`, `domain_router.py`, `subject_*`, … (exact list from the P0 closure) |
 | `hosts/pi` | Pi model transport only | `scale-04/writer_host.mjs`, `active_worker_host.mjs`, `active_worker_transport.py`, `writer_transport.py` |
-| `hosts/pi-fabric` | later Fabric connector (exact pinned version, public exports) | new |
+| (none in the module repo) | pi-fabric implementation of the module ports lives in lazy-harness, not here | — |
 | `packages/eval` | stage verification, probes, calibration | `stagewise.py` runner parts, `calibrate*.py`, probes under `.local/stagewise/*_probe*.py` (code only) |
 | `migrations`, `deploy` | DB schema, deployment | same folders |
 
@@ -66,7 +72,7 @@ Title: `[Knowledge] 실사용 신뢰도 확보: 이전·기준선 → 단계별 
 - P1 남은 단계별 검증: run30 분석(S003 HOLD 13/33, R01 13/32), 주어 단계 점검(`흐름`·`미리보기` 같은 일반어 주어), 포함 .3~.7 애매 구간.
 - P2 이름 짓기 흔들림: `Onboarding`/`온보딩` 언어·이름 변동, 포괄 이름 제안.
 - P3 정리 역할: 합치기·나누기·위 층 묶음 저장(첫 사례 `휴가` 갈라짐, `환자관리`↔`고객`).
-- P4 `hosts/pi-fabric` 연결.
+- P4 모듈 포트 계약 확정 + 가짜 구현 적합성 시험(여기) / pi-fabric 구현은 lazy-harness 쪽 작업.
 - P5 실사용 수용 기준과 측정(비용 한도는 lazy-harness SSOT `paid-run-cash-caps.md`).
 
 PRs reference `Refs #1` and do not close it before P5.
