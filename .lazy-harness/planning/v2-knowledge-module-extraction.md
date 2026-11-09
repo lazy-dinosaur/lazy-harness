@@ -45,6 +45,30 @@ Python import closure from `scale-04/place_write.py`, `stagewise.py`, `active_wo
 - Non-Python assets referenced: `scale-04/writer_host.mjs`, `active_worker_host.mjs`, `migrations/0001_knowledge_init.sql`, `fragmenter/prompt-v3.md`, `scale-04/plan.json` (320K), `scale-04/baselines-64.json`, `scale-04/restore-report.json`, `capture-01/s1b-claims-flat.json` (540K), `scale-01/records.json` (132K), `read-01/questions.json`, `subject-criteria-01/results2.json`.
 - Open P0 questions (to settle in P0, not guessed): which of the referenced JSON files are test fixtures versus experiment results (results stay out); whether history-specific modules pulled into the closure (`task314_*`, `task316_*`, `task317_*`, `task318_*`) are still needed by the product path or only by old recovery tests; the roughly 38 pre-existing stale offline failures recorded in the stage plan; `scale-04/` is currently gitignored so its code history is not in git.
 
+## P0 findings (2026-11-07, read-only, cost 0)
+
+Recorded in the new repository's `MIGRATION.md` (commit 7b63eba):
+
+   **P0 findings (read-only, 2026-11-07):**
+   - History chain: `source_role_contract.py` imports `ExecutionReceipt` from `task314_execution.py`, which pulls 8 history
+     recovery modules (`task314_*`, `task316_*`, `task317_*`, `task318_*`) into the product closure through
+     `pipeline → active_worker → writer_worker → source_context_policy → source_anchor_proof → source_role_contract`.
+     `task314_execution.py` also hard-codes `.local/g16-task314-D-execution-private`. Plan: move `ExecutionReceipt` into a
+     neutral core module in this repository and leave the history modules in lazy-harness.
+   - Host names: `medivance-g16-scale04-*` host/container ids in `local_db.py`, `prepare.py`, `pipeline.py` and
+     `test_placement_decisions_offline.py`; an absolute `/home/lazydino` path in `pipeline.py`. Plan: neutral configurable
+     defaults; no host name or user path in this repository.
+   - Data files: product code reads only the run state `state/plan.json` at runtime; the asset `scale-04/plan.json`
+     (records, questions, caps, estimates) and `prepare.py`'s inputs (`capture-01/s1b-claims-flat.json`,
+     `scale-01/records.json`, `read-01/questions.json`, `baselines-64.json`, `restore-report.json`, `fragmenter/prompt-v3.md`)
+     are experiment inputs/results built from host documents — none is copied. `subject-criteria-01/results2.json` (read by
+     `test_placement_decisions_offline.py`) is historical judgement output — replaced by a synthetic fixture.
+   - Offline test baseline in the source folder (47 files): 41 green; failing — `test_feature_subjects` 1,
+     `test_hierarchy` 1, `test_jev_state_choice` 3 (`('jev','selection') != ('jev','placement')` wire label), `test_pilot_repairs` 1,
+     `test_split_ground` 1; `test_extraction_provenance` is a standalone (`env -i`) test that does not collect under pytest.
+     These are carried as known failures, each to be fixed or dropped with a reason, not copied as silently failing.
+
+
 ## Target layout (same shape as monitoring)
 
 | Path | Owns | From |
