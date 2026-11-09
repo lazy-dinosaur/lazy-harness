@@ -78,6 +78,12 @@ Recorded in the new repository's `MIGRATION.md` (commit 7b63eba):
 - Residual resolved (user "추천대로 해줘", option A): history of `p0-structure` and `core-migration` was rewritten with `git filter-repo --replace-text` (only the MIGRATION.md P0-findings text: host id prefix, user path, lazy-harness-local directory) and force-pushed; new heads `13362b1` (p0-structure) and `198981e` (core-migration); `git log -S` finds none of those strings on either branch, tests unchanged (150 passed, 2 skipped, 1 xfailed). GitHub may keep the old unreferenced commits by SHA until its own cleanup.
 - Follow-up: filter-repo also rewrote the initial commit (GitHub-signed), so both branches lost their merge base with `master` and PR #2 closed automatically and could not be reopened. Both branches were rebased onto `origin/master` (same tree) and force-pushed again: `p0-structure` `2ac9ce6`, `core-migration` `86207a0`; P0 structure PR re-opened as #4 (draft), #2 and #3 commented; host strings still absent; tests unchanged.
 
+## Step 3 — hosts/pi split (2026-11-07, user "좋아 쭉 진행해줘")
+
+- https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/5 (draft, stacked on PR #3, branch `hosts-pi`, commit `42226cc`): `writer_host.mjs`, `active_worker_host.mjs`, `writer_transport.py`, `active_worker_transport.py` moved to `hosts/pi/src`; the core finds them only at runtime by module name (`packages/core/src/host_defaults.py`, explicit `HostUnavailable`) or via injected `writer_factory`/`worker_factory`; dependency direction host → core only. Core tests keep a documented test-only path to `hosts/pi/src` (they drive the adapter with injected fakes) until the port contract (issue #1 P4).
+- Node replay test (`test_active_worker_host_offline.mjs`) runs through `hosts/pi/tests/test_node_hosts.py` against the installed Pi runtime with Python-built packets (skipped without Pi); the writer replay test is skipped because its capture producer (`caller-capture.json`) was not found in the source folder. Core tests install process-wide offline guards, so `run-tests.sh` runs each package in its own process.
+- Result: core 150 passed / 2 skipped / 1 xfailed; hosts/pi 1 passed / 1 skipped.
+
 ## Target layout (same shape as monitoring)
 
 | Path | Owns | From |
