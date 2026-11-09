@@ -90,9 +90,10 @@ def test_condition_questions_share_one_budget_and_ask_each_pair_once(dsn, host):
     assert seen.count(pg.COND_Q[:12]) == 1  # one call ...
 
 
-def test_every_vector_candidate_with_a_contained_condition_gets_the_scope_question(dsn, host, monkeypatch):
-    """astra scope r2 P1 / r3 P2: two vector candidates under the same condition; COND_Q asks one item, SCOPE3_Q gets
-    both, and only the one that contradicts (B) is returned."""
+def test_vector_candidates_of_other_subjects_get_no_condition_or_scope_question(dsn, host, monkeypatch):
+    """G16 (schema-delta: contradiction is (domain,subject) scoped): vector neighbours about other subjects (파서A/B vs
+    파서C) are not contradiction candidates -- neither COND_Q nor SCOPE3_Q is asked and nothing is returned
+    (replaces the older astra scope r2/r3 cross-subject expectation)."""
     _absorb(dsn, host, "IF 배열은 존재한다 EVEN IF 배열은 비어 있다 THEN 파서A는 로그를 남긴다", "파서A")
     _absorb(dsn, host, "IF 배열은 존재한다 EVEN IF 배열은 비어 있다 THEN 파서B는 배열을 권위 있게 본다", "파서B")
     _absorb(dsn, host, "IF 배열은 존재하지만 비어 있다 THEN 파서C는 배열을 권위 있게 보지 않는다", "파서C")
@@ -115,8 +116,8 @@ def test_every_vector_candidate_with_a_contained_condition_gets_the_scope_questi
     found = pg._vector_contradictions(dsn, host, str(own["id"]), own["text"], set(), judge)
     cond_items = sum(len(ts) for q, ts in calls if q == pg.COND_Q[:12])
     scope_items = sum(len(ts) for q, ts in calls if q == "choice")
-    assert cond_items == 1 and scope_items == 2
-    assert [f["alias"] for f in found if f["kind"] == "compare"] == [next(r["alias"] for r in others if "파서B" in r["text"])]
+    assert cond_items == 0 and scope_items == 0, calls
+    assert [f for f in found if f["kind"] == "compare"] == []
 
 
 def test_even_if_is_spelled_out_for_the_condition_question():

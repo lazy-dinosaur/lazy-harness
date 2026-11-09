@@ -43,9 +43,9 @@ def _active(dsn, host):
 
 def test_merge_updates_first_and_retires_second(dsn, host, tmp_path):
     _seed(dsn, host, [A, B])
-    prev = cleanup.run(dsn, host, judge_for("b_contains_a"), all_ok, merger_text(MERGED), min_sim=0.8, state_dir=tmp_path)
+    prev = cleanup.run(dsn, host, judge_for("b_contains_a"), all_ok, merger_text(MERGED), state_dir=tmp_path)
     assert prev["merged"] == 1 and _active(dsn, host) == [("D-1", A), ("D-2", B)]  # preview changes nothing
-    out = cleanup.run(dsn, host, judge_for("b_contains_a"), all_ok, merger_text(MERGED), apply=True, min_sim=0.8, state_dir=tmp_path)
+    out = cleanup.run(dsn, host, judge_for("b_contains_a"), all_ok, merger_text(MERGED), apply=True, state_dir=tmp_path)
     assert out["rows"][0]["applied"] and _active(dsn, host) == [("D-1", MERGED)]
     with pg.connect(dsn) as conn, conn.cursor() as cur:
         cur.execute("""select f.alias, h.op, h.actor from knowledge.fragment f join knowledge.fragment_history h
@@ -59,7 +59,7 @@ def test_merge_updates_first_and_retires_second(dsn, host, tmp_path):
 def test_code_guard_keeps_both_after_one_retry(dsn, host, tmp_path):
     _seed(dsn, host, [A, B])
     m = merger_text("예약 기본 길이는 30분이다.")  # drops `slotMinutes` both times
-    out = cleanup.run(dsn, host, judge_for("b_contains_a"), all_ok, m, apply=True, min_sim=0.8, state_dir=tmp_path)
+    out = cleanup.run(dsn, host, judge_for("b_contains_a"), all_ok, m, apply=True, state_dir=tmp_path)
     assert out["counts"] == {"kept_code": 1} and len(m.calls) == 2 and "`slotMinutes`" in m.calls[1][0]["missing"]
     assert len(_active(dsn, host)) == 2
 
@@ -67,12 +67,12 @@ def test_code_guard_keeps_both_after_one_retry(dsn, host, tmp_path):
 def test_clause_guard_and_skips(dsn, host, tmp_path):
     _seed(dsn, host, [A, B])
     none = lambda state, texts, q: [0.0] * len(texts)
-    out = cleanup.run(dsn, host, judge_for("same"), none, merger_text(MERGED), apply=True, min_sim=0.8, state_dir=tmp_path)
+    out = cleanup.run(dsn, host, judge_for("same"), none, merger_text(MERGED), apply=True, state_dir=tmp_path)
     assert out["counts"] == {"kept_clause": 1} and len(_active(dsn, host)) == 2
-    out = cleanup.run(dsn, host, judge_for("different"), all_ok, merger_text(MERGED), apply=True, min_sim=0.8, state_dir=tmp_path)
+    out = cleanup.run(dsn, host, judge_for("different"), all_ok, merger_text(MERGED), apply=True, state_dir=tmp_path)
     assert out["counts"] == {"skipped": 1} and len(_active(dsn, host)) == 2
-    out = cleanup.run(dsn, host, judge_for("partial_overlap"), all_ok, merger_text(MERGED), apply=True, min_sim=0.8, state_dir=tmp_path)
+    out = cleanup.run(dsn, host, judge_for("partial_overlap"), all_ok, merger_text(MERGED), apply=True, state_dir=tmp_path)
     assert out["counts"] == {"skipped": 1} and len(_active(dsn, host)) == 2  # partial overlap is never merged
     conflict = lambda items: {x["id"]: {"id": x["id"], "action": "conflict", "why": "값 충돌"} for x in items}
-    out = cleanup.run(dsn, host, judge_for("same"), all_ok, conflict, apply=True, min_sim=0.8, state_dir=tmp_path)
+    out = cleanup.run(dsn, host, judge_for("same"), all_ok, conflict, apply=True, state_dir=tmp_path)
     assert out["counts"] == {"conflict": 1} and len(_active(dsn, host)) == 2

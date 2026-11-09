@@ -1,4 +1,5 @@
 """PostgreSQL storage for the offline knowledge runner (DSN supplied explicitly)."""
+import hashlib
 import json
 import re
 import subprocess
@@ -11,6 +12,8 @@ import embed
 import policy
 import runner
 import store
+import write_contract as wc
+import validation_receipts as vr
 
 try:
     import psycopg as driver
@@ -47,12 +50,26 @@ def _rows(cursor):
 
 
 def search(dsn, host, query, limit=8, cross_hosts=None, mode="text", min_similarity=None,
-           exclude_ids=None, variant="plain", expand=True, vector=None):
+           exclude_ids=None, variant="ctx-v2", expand=True, vector=None):
     _variant(variant)
     if limit < 0:
         raise ValueError("limit must be nonnegative")
     if mode not in ("text", "hybrid"):
         raise ValueError("unknown search mode")
+    from embedding_guard import assert_dsn
+    from embedding_thresholds import get
+    for model_host in {host, *(cross_hosts or [])}:
+        assert_dsn(dsn, model_host)
+    if mode == 'hybrid' and min_similarity is not None and not embed.MODEL_ID.startswith('intfloat/multilingual-e5-'):
+        from embedding_thresholds import CalibrationRequired
+        raise CalibrationRequired('explicit retrieval cosine floor is not calibrated for this model; use top-K')
+    if mode == 'hybrid' and min_similarity is None:
+        min_similarity = get('retrieval')
+    if mode == 'hybrid' and variant == 'ctx-v2':
+        # Identity changes do not bump fragment revision. Refresh from current rows;
+        # exact-input cache avoids paid calls for unchanged identities.
+        for model_host in {host, *(cross_hosts or [])}:
+            backfill_embeddings(dsn, model_host, variant='ctx-v2')
     warning = None
     if mode == "hybrid" and vector is None:
         try:
@@ -79,6 +96,12 @@ def search(dsn, host, query, limit=8, cross_hosts=None, mode="text", min_similar
             result["mode_used"] = mode
             if warning:
                 result["warning"] = warning
+            cur.execute('select host_id,domain,revision,source from knowledge.fragment where id=%s', (result['id'],))
+            stored_form = cur.fetchone()
+            if stored_form and 'knowledge_form' in (stored_form[3] or {}):
+                from knowledge_forms import read as read_knowledge
+                result['knowledge'] = read_knowledge({**result, 'host_id':stored_form[0],
+                    'domain':stored_form[1], 'revision':stored_form[2], 'source':stored_form[3]})
             result["group"] = []
             if expand and result["group_id"] is not None:
                 cur.execute("select * from knowledge.expand_group(%s,%s)",
@@ -93,21 +116,32 @@ def _vector(values):
 
 
 def _variant(variant):
-    if variant not in ("plain", "ctx-v1"):
+    if variant not in ("plain", "ctx-v1", "ctx-v2"):
         raise ValueError("unknown embedding variant")
 
 
 def _upsert_embedding(cur, fragment_id, revision, vector, variant="plain"):
     _variant(variant)
+    from embedding_guard import assert_host
+    cur.execute('select host_id from knowledge.fragment where id=%s', (fragment_id,))
+    owner = cur.fetchone()
+    if not owner:
+        raise ValueError('fragment not found for vector write')
+    assert_host(cur, owner[0])
     cur.execute("""insert into knowledge.fragment_embedding(fragment_id,revision,model_id,embed_variant,embedding)
                 values (%s,%s,%s,%s,%s::extensions.vector)
                 on conflict (fragment_id,model_id,embed_variant) do update
-                set revision=excluded.revision, embedding=excluded.embedding, created_at=now()""",
+                set revision=excluded.revision, embedding=excluded.embedding, created_at=now()
+                where knowledge.fragment_embedding.revision is distinct from excluded.revision
+                   or knowledge.fragment_embedding.embedding is distinct from excluded.embedding""",
                 (fragment_id, revision, embed.MODEL_ID, variant, _vector(vector)))
 
 
-def _embedding_input(kind, domain, siblings, text, variant):
+def _embedding_input(kind, domain, siblings, text, variant, subject=None, parent=None):
     import fact_text  # schema-delta '임베딩은 한국어 보기로': questions are Korean, operator text is the stored form
+    if variant == 'ctx-v2':
+        from derived_view import render
+        return render(domain, subject, parent, text)
     text = fact_text.view(text)
     if variant == "plain":
         return text
@@ -116,8 +150,10 @@ def _embedding_input(kind, domain, siblings, text, variant):
     return f"[{context}] {text}"
 
 
-def backfill_embeddings(dsn, host, variant="plain", limit=None):
+def backfill_embeddings(dsn, host, variant="plain", limit=None, *, fragment_ids=None):
     _variant(variant)
+    from embedding_guard import assert_dsn
+    assert_dsn(dsn, host)
     if limit is not None and limit < 1:
         raise ValueError("limit must be positive")
     with connect(dsn) as conn, conn.cursor() as cur:
@@ -125,10 +161,14 @@ def backfill_embeddings(dsn, host, variant="plain", limit=None):
                     from knowledge.fragment f
                     left join knowledge.fragment_embedding e on e.fragment_id=f.id and e.model_id=%s
                       and e.embed_variant=%s
-                    where f.host_id=%s and f.active and (e.fragment_id is null or e.revision<>f.revision)
-                    order by f.id limit %s for update of f""", (embed.MODEL_ID, variant, host, limit or 2147483647))
+                    where f.host_id=%s and f.active and (e.fragment_id is null or e.revision<>f.revision or %s='ctx-v2')
+                      and (%s::uuid[] is null or f.id=any(%s::uuid[]))
+                    order by f.id limit %s for update of f""", (embed.MODEL_ID, variant, host, variant, fragment_ids,
+                                                                  fragment_ids, limit or 2147483647))
         missing = cur.fetchall()
         inputs = []
+        from derived_view import identities
+        identity = identities(cur, [r[0] for r in missing]) if variant == 'ctx-v2' and missing else {}
         for fragment_id, revision, text, kind, domain, group_id in missing:
             siblings = []
             if variant == "ctx-v1" and group_id is not None:
@@ -136,7 +176,8 @@ def backfill_embeddings(dsn, host, variant="plain", limit=None):
                             where host_id=%s and group_id=%s and id<>%s and active
                             order by id limit 3""", (host, group_id, fragment_id))
                 siblings = [row[0] for row in cur.fetchall()]
-            inputs.append(_embedding_input(kind, domain, siblings, text, variant))
+            area, subject, parent = identity.get(fragment_id, (domain, None, None))
+            inputs.append(_embedding_input(kind, area, siblings, text, variant, subject, parent))
         vectors = embed.encode_passages(inputs)
         for (fragment_id, revision, *_), vector in zip(missing, vectors):
             _upsert_embedding(cur, fragment_id, revision, vector, variant)
@@ -159,11 +200,22 @@ def policies(cur, host_id):
     return policy.DEFAULT_POLICY
 
 
-def _transition(cur, entry, state, actor, receipt_ref=None):
-    old = entry["state"]
+def _transition(cur, entry, state, actor, receipt_ref=None, *, validation_receipt_ref=None):
+    # NO KEY UPDATE is compatible with sibling-part absorption FK key-share locks.
+    cur.execute('select state::text from knowledge.ledger_entry where entry_id=%s for no key update', (entry['entry_id'],))
+    old = cur.fetchone()[0]
+    if actor == 'acceptance' and state in ('absorbed', 'retained_as_evidence', 'closed'):
+        done = _absorbed_facts(cur, entry['entry_id'])
+        rejected = {i for i, a in _review_answers(cur, entry['entry_id']).items() if a == 'reject'}
+        if any(i not in done | rejected for i in range(len(entry['judgement_body']['facts']))):
+            state = 'eligible'
     cur.execute("update knowledge.ledger_entry set state=%s where entry_id=%s", (state, entry["entry_id"]))
-    cur.execute('insert into knowledge.ledger_entry_event(entry_id,"from","to",actor,receipt_ref) values (%s,%s,%s,%s,%s)',
-                (entry["entry_id"], old, state, actor, receipt_ref))
+    if validation_receipt_ref is not None:
+        cur.execute('insert into knowledge.ledger_entry_event(entry_id,"from","to",actor,receipt_ref,validation_receipt_ref) values (%s,%s,%s,%s,%s,%s)',
+                    (entry['entry_id'], old, state, actor, receipt_ref, validation_receipt_ref))
+    else:
+        cur.execute('insert into knowledge.ledger_entry_event(entry_id,"from","to",actor,receipt_ref) values (%s,%s,%s,%s,%s)',
+                    (entry["entry_id"], old, state, actor, receipt_ref))
     entry["state"] = state
 
 
@@ -172,6 +224,8 @@ REVIEW_RULE = "worktime_review"
 BATCH_DUP_RULE = "digest_batch_duplicate"
 CANON_DUP_RULE = "digest_canon_duplicate"  # same subject, same condition, same result sentences
 DIGEST_RULE = "digestion_review"
+# digest() waits for its own unchecked entries; the poller retries next tick without an idle delay (contra06)
+WAIT_UNCHECKED = "an entry of the unit is not checked yet"
 REVIEWABLE = ("review_queue", "provisional", "eligible", "absorbed", "retained_as_evidence")
 
 
@@ -192,7 +246,573 @@ def _absorbed_facts(cur, entry_id):
     return {row[0] for row in cur.fetchall()}
 
 
-def review_list(dsn, host):
+def _source_receipt_matches(receipt, left, right):
+    return ((receipt.get("left_id"), receipt.get("left_revision"), receipt.get("right_id"), receipt.get("right_revision"))
+            == (left.get("id"), left.get("revision"), right.get("id"), right.get("revision"))
+            or (receipt.get("left_id"), receipt.get("left_revision"), receipt.get("right_id"), receipt.get("right_revision"))
+            == (right.get("id"), right.get("revision"), left.get("id"), left.get("revision")))
+
+
+def record_source_review_receipt(dsn, host, receipt):
+    """Append a source-origin semantic verdict after fragment/source CAS; never writes a human answer."""
+    import subject_merge
+    if not isinstance(receipt, dict) or receipt.get("status") != "reviewed":
+        raise ValueError("a reviewed source receipt is required")
+    expected_key = hashlib.sha256("\0".join((receipt.get("left_id", ""), str(receipt.get("left_revision")),
+        receipt.get("right_id", ""), str(receipt.get("right_revision")),
+        receipt.get("left_source_fingerprint", ""), receipt.get("right_source_fingerprint", ""),
+        receipt.get("origin", ""), receipt.get("verdict", ""))).encode()).hexdigest()
+    if expected_key != receipt.get("receipt_key"):
+        raise ValueError("source-review receipt key does not match its evidence identity")
+    refs_digest = lambda row: hashlib.sha256(json.dumps((row["source"] or {}).get("evidence_refs", []),
+        sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+    with connect(dsn) as conn, conn.cursor() as cur:
+        subject_merge.lock_host(cur, host, exclusive=False)
+        cur.execute("""select id::text, revision, text, source, active from knowledge.fragment
+                       where host_id=%s and id=any(%s::uuid[]) order by id for share""",
+                    (host, [receipt.get("left_id"), receipt.get("right_id")]))
+        rows = _rows(cur)
+        by_id = {r["id"]: r for r in rows}
+        left, right = by_id.get(receipt.get("left_id")), by_id.get(receipt.get("right_id"))
+        if (not left or not right or not left["active"] or not right["active"]
+                or left["revision"] != receipt.get("left_revision")
+                or right["revision"] != receipt.get("right_revision")
+                or refs_digest(left) != receipt.get("left_source_refs_digest")
+                or refs_digest(right) != receipt.get("right_source_refs_digest")):
+            return {"status": "stale"}
+        cur.execute("""insert into knowledge.source_review_receipt
+                    (host_id,left_fragment_id,left_revision,right_fragment_id,right_revision,origin,
+                     left_source_fingerprint,right_source_fingerprint,left_source_refs_digest,right_source_refs_digest,
+                     verdict,confidence,receipt_key,evidence)
+                    values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)
+                    on conflict (host_id,receipt_key) do nothing returning receipt_id::text""",
+                    (host, receipt["left_id"], receipt["left_revision"], receipt["right_id"], receipt["right_revision"],
+                     receipt["origin"], receipt["left_source_fingerprint"], receipt["right_source_fingerprint"],
+                     receipt["left_source_refs_digest"], receipt["right_source_refs_digest"], receipt["verdict"],
+                     receipt["confidence"], receipt["receipt_key"], _json(receipt["evidence"])))
+        inserted = cur.fetchone()
+        if inserted:
+            return {"status": "recorded", "receipt_id": inserted[0], "verdict": receipt["verdict"]}
+        cur.execute("select receipt_id::text, verdict from knowledge.source_review_receipt where host_id=%s and receipt_key=%s",
+                    (host, receipt["receipt_key"]))
+        existing = cur.fetchone()
+        return {"status": "existing", "receipt_id": existing[0], "verdict": existing[1]}
+
+
+def apply_source_correction(dsn, host, proposal, *, source_root=None, bindings=None):
+    """CAS-apply a semantically supported source correction; never records human approval.
+
+    The proposal must come from source_correction.review_correction. Its original claim, fragment
+    revision, evidence digest and typed semantic judgement are persisted immutably in a separate ledger.
+    """
+    import subject_merge
+    import source_correction
+    if not source_correction.is_verified_correction(proposal) or proposal.get("status") != "supported":
+        raise ValueError("a fresh in-process typed-verifier proposal is required")
+    semantic = (proposal.get("evidence") or {}).get("semantic_judgement") or {}
+    if not source_correction.approved_judgement(semantic):
+        raise ValueError("source correction lacks semantic support")
+    expected_key = hashlib.sha256(json.dumps({k: v for k, v in proposal.items() if k != "correction_key"},
+        sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+    if expected_key != proposal.get("correction_key"):
+        raise ValueError("source-correction key does not match proposal")
+    if (not isinstance(proposal.get("fragment_id"), str) or not isinstance(proposal.get("expected_revision"), int)
+            or not isinstance(proposal.get("expected_text"), str) or not isinstance(proposal.get("corrected_text"), str)
+            or proposal["expected_text"] == proposal["corrected_text"]):
+        raise ValueError("source-correction identity or text is invalid")
+    with connect(dsn) as conn, conn.cursor() as cur:
+        subject_merge.lock_host(cur, host, exclusive=True)
+        cur.execute("select correction_id::text,new_revision from knowledge.source_correction_receipt where host_id=%s and correction_key=%s",
+                    (host, proposal["correction_key"]))
+        existing = cur.fetchone()
+        if existing:
+            return {"status": "existing", "correction_id": existing[0], "revision": existing[1]}
+        cur.execute("""select id::text,revision,text,source,active,kind::text,host_id,domain,subject_id::text,alias,form
+                       from knowledge.fragment where host_id=%s and id=%s for update""", (host, proposal["fragment_id"]))
+        row = _row(cur)
+        refs = (row["source"] or {}).get("evidence_refs", []) if row else []
+        refs_digest = hashlib.sha256(json.dumps(refs, sort_keys=True, ensure_ascii=False,
+            separators=(",", ":")).encode()).hexdigest()
+        if (not row or not row["active"] or row["revision"] != proposal["expected_revision"]
+                or row["text"] != proposal["expected_text"] or refs_digest != proposal.get("source_refs_digest")):
+            return {"status": "stale"}
+        semantic_change = (proposal.get('evidence') or {}).get('semantic_change')
+        if semantic_change is not None:
+            if source_root is None:
+                raise ValueError('semantic correction requires explicit source root')
+            from source_evidence import read_fragment_sources
+            try:
+                fresh = read_fragment_sources(source_root, row['source'], bindings=bindings)
+            except (OSError, ValueError):
+                return {'status': 'stale'}
+            expected = semantic_change['expected_identity']
+            if (any(row.get(k) != v for k, v in expected.items())
+                or fresh['fingerprint'] != proposal['source_fingerprint']
+                or any(e['fingerprint'] != semantic_change['source_raw_sha'] for e in fresh['evidence'])):
+                return {'status': 'stale'}
+        generation = (proposal.get("evidence") or {}).get("generation")
+        if generation is not None:
+            # Generated proposals must revalidate the exact source proof after model calls and
+            # again under the host/fragment lock immediately before the protected CAS write.
+            if source_root is None:
+                raise ValueError("generated source correction requires its explicit source root")
+            import source_evidence
+            from pathlib import Path
+            source_recovery = (proposal.get("evidence") or {}).get("source_recovery")
+            try:
+                resolved_root = Path(source_root).resolve(strict=True)
+                bound_root = Path(generation.get("source_root", "")).resolve(strict=True)
+                if resolved_root != bound_root:
+                    return {"status": "stale"}
+                if source_recovery:
+                    import source_review
+                    recovered_now = source_evidence.read_declared_original_contexts(resolved_root, row["source"], bindings=bindings)
+                    if recovered_now["fingerprint"] != source_recovery.get("original_fingerprint"):
+                        return {"status": "stale"}
+                    replacement_refs = source_recovery.get("replacement_refs")
+                    current_source = source_evidence.read_fragment_sources(resolved_root,
+                        {"evidence_refs": replacement_refs}, bindings=bindings)
+                    if current_source["fingerprint"] != source_recovery.get("replacement_fingerprint"):
+                        return {"status": "stale"}
+                else:
+                    current_source = source_evidence.read_fragment_sources(resolved_root, row["source"], bindings=bindings)
+            except (OSError, ValueError, source_evidence.SourceEvidenceError):
+                return {"status": "stale"}
+            expected_contexts = (proposal.get("evidence") or {}).get("source_contexts")
+            expected_fingerprint = (source_recovery.get("replacement_fingerprint") if source_recovery
+                                    else proposal.get("source_fingerprint"))
+            proof_fingerprint = (source_recovery.get("original_fingerprint") if source_recovery
+                                 else current_source["fingerprint"])
+            if (current_source["fingerprint"] != expected_fingerprint
+                    or current_source["evidence"] != expected_contexts
+                    or generation.get("proof_fingerprint") != proof_fingerprint
+                    or generation.get("fragment_id") != row["id"]
+                    or generation.get("revision") != row["revision"]
+                    or generation.get("original_text") != row["text"]):
+                return {"status": "stale"}
+        cur.execute("select set_config('knowledge.actor','source-correction',true)")
+        replacement_refs = ((proposal.get("evidence") or {}).get("source_recovery") or {}).get("replacement_refs")
+        if replacement_refs is not None:
+            new_source = dict(row["source"] or {})
+            new_source["evidence_refs"] = replacement_refs
+            cur.execute("""update knowledge.fragment set revision=revision+1,text=%s,source=%s::jsonb
+                           where host_id=%s and id=%s and revision=%s and text=%s and source=%s::jsonb returning revision""",
+                        (proposal["corrected_text"], _json(new_source), host, proposal["fragment_id"],
+                         proposal["expected_revision"], proposal["expected_text"], _json(row["source"])))
+        elif semantic_change:
+            import fact_form
+            new_kind = semantic_change['corrected_kind']
+            new_form = fact_form.parse(proposal['corrected_text'])
+            cur.execute("""update knowledge.fragment set revision=revision+1,text=%s,kind=%s,form=%s::jsonb
+                           where host_id=%s and id=%s and revision=%s and text=%s returning revision""",
+                        (proposal['corrected_text'], new_kind, _json(new_form), host, proposal['fragment_id'],
+                         proposal['expected_revision'], proposal['expected_text']))
+        else:
+            cur.execute("""update knowledge.fragment set revision=revision+1,text=%s
+                           where host_id=%s and id=%s and revision=%s and text=%s returning revision""",
+                        (proposal['corrected_text'], host, proposal['fragment_id'], proposal['expected_revision'], proposal['expected_text']))
+        updated = cur.fetchone()
+        if not updated:
+            return {"status": "stale"}
+        if semantic_change:
+            # Append new-revision leaves atomically, preserving the old revision index.
+            _write_form(cur, host, proposal['fragment_id'], updated[0],
+                        {'fact': proposal['corrected_text'], 'subject': row['source'].get('subject'),
+                         'leaf_reference_mode': 'own'}, row['subject_id'])
+        stored_refs = replacement_refs if replacement_refs is not None else refs
+        stored_refs_digest = hashlib.sha256(json.dumps(stored_refs, sort_keys=True, ensure_ascii=False,
+            separators=(",", ":")).encode()).hexdigest()
+        receipt_evidence = dict(proposal["evidence"])
+        receipt_evidence["source_refs_fingerprint"] = {
+            "version": "source-refs-before-after-v1",
+            "before": refs_digest,
+            "after": stored_refs_digest,
+        }
+        cur.execute("""insert into knowledge.source_correction_receipt
+                    (host_id,fragment_id,old_revision,new_revision,old_text,new_text,source_fingerprint,
+                     source_refs_digest,origin,correction_key,evidence)
+                    values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb) returning correction_id::text""",
+                    (host, proposal["fragment_id"], proposal["expected_revision"], updated[0], proposal["expected_text"],
+                     proposal["corrected_text"], proposal["source_fingerprint"], stored_refs_digest,
+                     proposal["origin"], proposal["correction_key"], _json(receipt_evidence)))
+        return {"status": "applied", "correction_id": cur.fetchone()[0], "revision": updated[0],
+                **({'kind': new_kind, 'embedding_status': 'pending_current_revision_backfill'} if semantic_change else {})}
+
+
+def apply_source_metadata_repair(dsn, host, proposal, *, source_root, bindings=None):
+    """CAS-apply a citation-only repair; claim identity and all non-citation metadata stay fixed."""
+    import subject_merge
+    import source_metadata_repair
+    source_metadata_repair.validate_request(proposal, host=host, host_root=source_root)
+    with connect(dsn) as conn, conn.cursor() as cur:
+        subject_merge.lock_host(cur, host, exclusive=True)
+        cur.execute("select repair_id::text,new_revision from knowledge.source_metadata_repair_receipt where host_id=%s and repair_key=%s",
+                    (host, proposal.get("repair_key")))
+        existing = cur.fetchone()
+        if existing:
+            return {"status": "existing", "repair_id": existing[0], "revision": existing[1]}
+        cur.execute("""select id::text,host_id,alias,domain,seq,text,keywords,kind::text,group_id,revision,active,
+                    confidence::text,source,valid_from,superseded_at,subject_id::text from knowledge.fragment
+                    where host_id=%s and id=%s for update""", (host, proposal.get("fragment_id")))
+        row = _row(cur)
+        if not row or not row["active"]:
+            return {"status": "stale"}
+        try:
+            source_metadata_repair.validate_proposal(proposal, host=host, fragment=row,
+                host_root=source_root, bindings=bindings)
+        except (ValueError, OSError):
+            return {"status": "stale"}
+        new_source = dict(row["source"])
+        new_source["evidence_refs"] = proposal["new_refs"]
+        if new_source == row["source"]:
+            return {"status": "unchanged"}
+        cur.execute("select set_config('knowledge.actor',%s,true)", (source_metadata_repair.ACTOR,))
+        cur.execute("""update knowledge.fragment set source=%s::jsonb,revision=revision+1
+                    where host_id=%s and id=%s and revision=%s and text=%s and source=%s::jsonb
+                    and alias=%s and domain=%s and kind=%s and group_id is not distinct from %s
+                    and confidence=%s and active=true and subject_id is not distinct from %s::uuid returning revision""",
+                    (_json(new_source), host, row["id"], row["revision"], row["text"], _json(row["source"]),
+                     row["alias"], row["domain"], row["kind"], row["group_id"], row["confidence"], row["subject_id"]))
+        updated = cur.fetchone()
+        if not updated:
+            return {"status": "stale"}
+        cur.execute("""insert into knowledge.source_metadata_repair_receipt
+                    (host_id,fragment_id,old_revision,new_revision,claim_identity_hash,old_source_hash,new_refs_digest,
+                     source_root_hash,source_origin,actor,repair_key,evidence)
+                    values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb) returning repair_id::text""",
+                    (host, row["id"], row["revision"], updated[0], proposal["claim_identity_hash"],
+                     proposal["old_source_hash"], hashlib.sha256(json.dumps(proposal["new_refs"], sort_keys=True,
+                     ensure_ascii=False, separators=(",", ":")).encode()).hexdigest(), proposal["source_root_hash"],
+                     proposal["source_origin"], source_metadata_repair.ACTOR, proposal["repair_key"], _json({
+                         "operation": "metadata_repair", "old_source": proposal["old_source"],
+                         "old_refs": proposal["old_refs"], "old_reference_checks": proposal["old_reference_checks"],
+                         "new_refs": proposal["new_refs"], "new_source_contexts": proposal["new_source_contexts"],
+                         "claim_identity": proposal["claim_identity"], "human_status_unchanged": True,
+                         **({"source_verification": proposal["source_verification"]}
+                            if proposal.get("source_verification") is not None else {}),
+                         "source_root": proposal["source_root"], "source_root_hash": proposal["source_root_hash"]})) )
+        return {"status": "applied", "repair_id": cur.fetchone()[0], "revision": updated[0]}
+
+
+def resolve_source_hint(dsn, host, confirmation_id, proposal, outcome):
+    """Record source-backed qualification of a parent hint, without user-answer or merge impersonation.
+
+    Complementary exception facts and source-proven distinct aliases can close their hints. A source-proven
+    same-subject alias is recorded as merge_required and left pending for the protected human merge workflow.
+    """
+    import subject_merge
+    allowed = {"canon_exception": {"complementary", "different_target", "historical_or_scope"},
+               "alias_conflict": {"distinct_subject", "same_subject_merge_required"}}
+    if (not isinstance(proposal, dict) or proposal.get("status") != "reviewed"
+            or outcome not in {v for values in allowed.values() for v in values}):
+        raise ValueError("reviewed source evidence and a supported hint outcome are required")
+    judgement = (proposal.get("evidence") or {}).get("judgement") or {}
+    if not isinstance(judgement, dict) or judgement.get("reviewer") not in ("source-grounded-agent", "typed-jev-source-hint", None):
+        raise ValueError("hint resolution requires a trusted semantic review record")
+    if judgement.get("reviewer") == "typed-jev-source-hint":
+        kind = judgement.get("kind")
+        choice = (judgement.get("choice") or {}).get("choice") if isinstance(judgement.get("choice"), dict) else None
+        mapping = ({"complementary": "complementary", "different_target": "different_target",
+                    "historical_or_scope": "historical_or_scope"} if kind == "canon_exception" else
+                   {"distinct_subject": "distinct_subject", "same_subject": "same_subject_merge_required"}
+                   if kind == "alias_conflict" else {})
+        if (proposal.get("hint_kind") != kind or mapping.get(choice) != outcome
+                or proposal.get("hint_outcome") != outcome):
+            raise ValueError("typed source-hint outcome does not match its protected contract")
+    with connect(dsn) as conn, conn.cursor() as cur:
+        subject_merge.lock_host(cur, host, exclusive=False)
+        cur.execute("""select q.rule_id,q.reason,q.status,e.host_id from knowledge.confirmation_queue q
+                       join knowledge.ledger_entry e on e.entry_id=q.entry_id
+                       where q.confirmation_id=%s for update of q""", (confirmation_id,))
+        row = cur.fetchone()
+        if not row or row[3] != host or row[0] not in allowed or outcome not in allowed[row[0]]:
+            return {"status": "stale"}
+        rule_id, reason_text, status = row[:3]
+        if status != "pending":
+            cur.execute("select hint_receipt_id::text from knowledge.source_hint_receipt where host_id=%s and confirmation_id=%s and source_receipt_key=%s and outcome=%s",
+                        (host, confirmation_id, proposal["receipt_key"], outcome))
+            existing = cur.fetchone()
+            return {"status": "existing", "hint_receipt_id": existing[0]} if existing else {"status": "stale"}
+        fragment_ids = [proposal.get("left_id"), proposal.get("right_id")]
+        cur.execute("""select id::text,revision,text,source,active from knowledge.fragment
+                       where host_id=%s and id=any(%s::uuid[]) order by id for share""", (host, fragment_ids))
+        current = {r[0]: {"id": r[0], "revision": r[1], "text": r[2], "source": r[3], "active": r[4]} for r in cur.fetchall()}
+        left, right = current.get(proposal.get("left_id")), current.get(proposal.get("right_id"))
+        if not left or not right or not left["active"] or not right["active"] or not _source_receipt_matches(proposal,left,right):
+            return {"status": "stale"}
+        reason_digest = hashlib.sha256(reason_text.encode()).hexdigest()
+        cur.execute("""insert into knowledge.source_hint_receipt
+                    (host_id,confirmation_id,rule_id,outcome,reason_digest,source_receipt_key,evidence)
+                    values (%s,%s,%s,%s,%s,%s,%s::jsonb) on conflict(host_id,confirmation_id,source_receipt_key,outcome)
+                    do nothing returning hint_receipt_id::text""",
+                    (host, confirmation_id, rule_id, outcome, reason_digest, proposal["receipt_key"],
+                     _json({"source_review": proposal, "by": "source_review"})))
+        inserted = cur.fetchone()
+        if not inserted:
+            cur.execute("select hint_receipt_id::text from knowledge.source_hint_receipt where host_id=%s and confirmation_id=%s and source_receipt_key=%s and outcome=%s",
+                        (host, confirmation_id, proposal["receipt_key"], outcome))
+            return {"status": "existing", "hint_receipt_id": cur.fetchone()[0]}
+        receipt_id = inserted[0]
+        if outcome == "same_subject_merge_required":
+            return {"status": "merge_required", "hint_receipt_id": receipt_id}
+        cur.execute("""update knowledge.confirmation_queue set status='answered',answered_at=now(),answer=%s::jsonb
+                       where confirmation_id=%s and status='pending' and reason=%s""",
+                    (_json({"by":"source_review","outcome":outcome,"hint_receipt_id":receipt_id}),
+                     confirmation_id, reason_text))
+        if cur.rowcount != 1:
+            raise ValueError("hint changed while source resolution was applied")
+        return {"status": "resolved", "hint_receipt_id": receipt_id, "outcome": outcome}
+
+
+def source_review_receipts(dsn, host, *, limit=100):
+    """Read source-origin receipts for one host; this projection is never a human decision."""
+    with connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute("""select receipt_id::text,left_fragment_id::text,left_revision,right_fragment_id::text,right_revision,
+                    origin,left_source_fingerprint,right_source_fingerprint,verdict,confidence,receipt_key,created_at
+                    from knowledge.source_review_receipt where host_id=%s order by created_at desc limit %s""", (host, limit))
+        return _rows(cur)
+
+
+def _current_source_hint_pair(dsn, host, left_id, right_id):
+    """Reload the exact pair after a reviewer may have applied a citation-only revision."""
+    with connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute("""select id::text,revision,text,source,active from knowledge.fragment
+                       where host_id=%s and id=any(%s::uuid[])""", (host, [left_id, right_id]))
+        rows = cur.fetchall()
+    current = {row[0]: {"id": row[0], "revision": row[1], "text": row[2],
+                         "source": row[3], "active": row[4]} for row in rows}
+    left, right = current.get(str(left_id)), current.get(str(right_id))
+    if not left or not right or not left["active"] or not right["active"]:
+        return None
+    return left, right
+
+
+def source_hint_pending(dsn, source_reviewer, *, limit=10, host=None, after_id=None, question_ids=None,
+                        execution_scope=None):
+    """Source-qualify pending exception/alias hints fairly; failures remain internal and merge stays human-only."""
+    import subject_merge
+    out = {"attempted": [], "reviewed": 0, "resolved": 0, "human_required": 0,
+           "evidence_needed": 0, "stale": 0, "failed": 0, "last_id": after_id, "cursor_wrapped": False}
+    query = """select q.confirmation_id,e.host_id,q.rule_id,q.reason from knowledge.confirmation_queue q
+               join knowledge.ledger_entry e on e.entry_id=q.entry_id
+               where q.rule_id=any(%s) and q.status='pending'
+                 and (%s is null or e.host_id=%s) and (%s::bigint[] is null or q.confirmation_id=any(%s::bigint[]))
+                 and (%s is null or q.confirmation_id>%s)
+               order by q.confirmation_id limit %s"""
+    with connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute(query, (["canon_exception", "alias_conflict"], host, host, question_ids, question_ids,
+                            after_id, after_id, limit))
+        pending = cur.fetchall()
+        if after_id is not None and len(pending) < limit:
+            cur.execute(query, (["canon_exception", "alias_conflict"], host, host, question_ids, question_ids,
+                                None, None, limit-len(pending)))
+            seen = {r[0] for r in pending}
+            wrapped = [r for r in cur.fetchall() if r[0] <= after_id and r[0] not in seen]
+            pending.extend(wrapped)
+            out["cursor_wrapped"] = bool(wrapped) or not pending
+    for qid, qhost, kind, reason_text in pending:
+        out["last_id"] = qid
+        case = {"question_id": qid, "kind": kind}
+        out["attempted"].append(case)
+        try:
+            reason = json.loads(reason_text)
+            scoped_pair = execution_scope.pair_for_question(qid) if execution_scope is not None else None
+            if execution_scope is not None and scoped_pair is None:
+                out["evidence_needed"] += 1
+                case.update(status="evidence_needed", reason="root_pair_not_lineage_admitted")
+                continue
+            with connect(dsn) as conn, conn.cursor() as cur:
+                if kind == "canon_exception" and execution_scope is not None:
+                    cur.execute("""select id::text,alias,revision,text,source,active from knowledge.fragment
+                                   where host_id=%s and id=any(%s::uuid[]) order by id""", (qhost, list(scoped_pair)))
+                    rows = cur.fetchall()
+                    pair = {r[0]: {"id": r[0], "revision": r[2], "text": r[3], "source": r[4], "active": r[5], "alias": r[1]}
+                            for r in rows}
+                    left, right = (pair.get(fid) for fid in scoped_pair)
+                elif kind == "canon_exception":
+                    cur.execute("""select id::text,alias,revision,text,source,active from knowledge.fragment
+                                   where host_id=%s and active and ((alias=%s and text=%s) or (alias=%s and text=%s))
+                                   order by alias,id""", (qhost, reason.get("alias"), reason.get("text"),
+                                                            reason.get("with"), reason.get("with_text")))
+                    rows = cur.fetchall()
+                    left = next(({"id": r[0], "revision": r[2], "text": r[3], "source": r[4], "active": r[5]}
+                                 for r in rows if r[1] == reason.get("alias") and r[3] == reason.get("text")), None)
+                    right = next(({"id": r[0], "revision": r[2], "text": r[3], "source": r[4], "active": r[5]}
+                                  for r in rows if r[1] == reason.get("with") and r[3] == reason.get("with_text")), None)
+                elif execution_scope is not None:
+                    cur.execute("""select id::text,revision,text,source,active from knowledge.fragment
+                                   where host_id=%s and id=any(%s::uuid[]) order by id""", (qhost, list(scoped_pair)))
+                    rows = cur.fetchall()
+                    pair = {r[0]: {"id": r[0], "revision": r[1], "text": r[2], "source": r[3], "active": r[4]}
+                            for r in rows}
+                    left, right = (pair.get(fid) for fid in scoped_pair)
+                else:
+                    sid, other_id = reason.get("subject_id"), reason.get("other_id")
+                    cur.execute("""select f.id::text,f.revision,f.text,f.source,f.active
+                                   from knowledge.subject_alias a join knowledge.fragment f
+                                     on f.id=a.source_fragment_id and f.host_id=a.host_id
+                                   where a.host_id=%s and a.alias=%s and a.subject_id=%s and f.active""",
+                                (qhost, reason.get("alias"), sid))
+                    declaration = cur.fetchone()
+                    if not declaration:
+                        cur.execute("""select id::text,revision,text,source,active from knowledge.fragment
+                                       where host_id=%s and subject_id=%s and active order by revision desc,id limit 1""",
+                                    (qhost, sid))
+                        declaration = cur.fetchone()
+                    cur.execute("""select id::text,revision,text,source,active from knowledge.fragment
+                                   where host_id=%s and subject_id=%s and active order by revision desc,id limit 1""",
+                                (qhost, other_id))
+                    other = cur.fetchone()
+                    left = ({"id": declaration[0], "revision": declaration[1], "text": declaration[2],
+                             "source": declaration[3], "active": declaration[4]} if declaration else None)
+                    right = ({"id": other[0], "revision": other[1], "text": other[2],
+                              "source": other[3], "active": other[4]} if other else None)
+                if not left or not right or not left["active"] or not right["active"]:
+                    out["evidence_needed"] += 1
+                    case.update(status="evidence_needed", reason="current_source_fragment_missing")
+                    continue
+                # An earlier same-subject receipt is historical evidence, not proof that the
+                # current source is readable/fresh. Re-run the bound reviewer before exposing
+                # the protected human-merge boundary on every poll attempt.
+            proposal = source_reviewer(qhost, kind, left, right, question_id=qid)
+            if proposal.get("status") == "reviewed":
+                refreshed = _current_source_hint_pair(dsn, qhost, left["id"], right["id"])
+                if refreshed is None:
+                    out["evidence_needed"] += 1
+                    case.update(status="evidence_needed", reason="current_source_fragment_missing")
+                    continue
+                left, right = refreshed
+            if proposal.get("status") != "reviewed" or not _source_receipt_matches(proposal,left,right):
+                out["evidence_needed"] += 1
+                why = proposal.get("reason", "invalid_source_hint_receipt")
+                case.update(status="evidence_needed", reason=why if isinstance(why,str) and why.replace("_","").isalnum() else "invalid_source_hint_receipt")
+                continue
+            if execution_scope is not None:
+                execution_scope.revalidate_current_question(dsn, qid, qhost, [left["id"], right["id"]])
+            stored = resolve_source_hint(dsn,qhost,qid,proposal,proposal["hint_outcome"])
+            out["reviewed"] += 1
+            if stored["status"] in ("resolved", "existing"):
+                if proposal.get("hint_outcome") == "same_subject_merge_required":
+                    out["human_required"] += 1
+                    case.update(status="human_required", reason="same_subject_merge_required",
+                                receipt_id=stored.get("hint_receipt_id"))
+                else:
+                    out["resolved"] += 1
+                    case.update(status=stored["status"], outcome=proposal["hint_outcome"],
+                                receipt_id=stored.get("hint_receipt_id"))
+            elif stored["status"] == "merge_required":
+                out["human_required"] += 1
+                case.update(status="human_required", reason="same_subject_merge_required", receipt_id=stored.get("hint_receipt_id"))
+            else:
+                out["stale"] += 1
+                case.update(status="stale", reason="source_or_hint_changed")
+        except Exception as exc:
+            out["failed"] += 1
+            case.update(status="failed", reason=type(exc).__name__)
+    return out
+
+
+def source_review_pending(dsn, source_reviewer, *, limit=20, host=None, question_ids=None, after_id=None,
+                          execution_scope=None):
+    """Source-review existing canon questions fairly; unavailable evidence stays internal."""
+    import subject_merge
+    out = {"reviewed": 0, "resolved": 0, "evidence_needed": 0, "stale": 0, "failed": 0,
+           "verified_conflicts": {}, "attempted": [], "last_id": after_id, "cursor_wrapped": False}
+    query = """select q.confirmation_id,e.host_id,q.reason from knowledge.confirmation_queue q
+               join knowledge.ledger_entry e on e.entry_id=q.entry_id
+               where q.rule_id='canon_contradiction' and q.status='pending' and q.resolution='open'
+                 and (%s is null or e.host_id=%s) and (%s::bigint[] is null or q.confirmation_id=any(%s::bigint[]))
+                 and (%s is null or q.confirmation_id>%s) order by q.confirmation_id limit %s"""
+    with connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute(query, (host, host, question_ids, question_ids, after_id, after_id, limit))
+        pending = cur.fetchall()
+        if after_id is not None and len(pending) < limit:
+            remaining = limit - len(pending)
+            cur.execute(query, (host, host, question_ids, question_ids, None, None, remaining))
+            wrapped = [row for row in cur.fetchall() if row[0] <= after_id and row[0] not in {p[0] for p in pending}]
+            pending.extend(wrapped)
+            out["cursor_wrapped"] = bool(wrapped) or not pending
+    for qid, host, reason_text in pending:
+        out["last_id"] = qid
+        case = {"question_id": qid}
+        out["attempted"].append(case)
+        try:
+            reason = json.loads(reason_text)
+            with connect(dsn) as conn, conn.cursor() as cur:
+                cur.execute("""select id::text,revision,text,source,active from knowledge.fragment
+                               where host_id=%s and id=any(%s::uuid[])""",
+                            (host, [reason.get("id"), reason.get("with_id")]))
+                sides = {r[0]: {"id": r[0], "revision": r[1], "text": r[2], "source": r[3], "active": r[4]}
+                         for r in cur.fetchall()}
+            left, right = sides.get(reason.get("id")), sides.get(reason.get("with_id"))
+            if execution_scope is not None and execution_scope.pair_for_question(qid) != tuple(sorted((str(reason.get("id")), str(reason.get("with_id"))))):
+                out["stale"] += 1
+                case.update(status="stale", reason="root_pair_not_lineage_admitted")
+                continue
+            if not left or not right or not left["active"] or not right["active"]:
+                out["stale"] += 1
+                case.update(status="stale", reason="inactive_pair")
+                continue
+            # A changed active side is not grounds to expose or discard the old question. Re-review
+            # the current pair against current source; only a non-conflict verdict can close the old row.
+            changed_revision = (left["revision"] != reason.get("rev") or right["revision"] != reason.get("with_rev"))
+            if not source_reviewer:
+                out["evidence_needed"] += 1
+                case.update(status="evidence_needed", reason="source_authority_missing")
+                continue
+            receipt = (source_reviewer(host, left, right, question_id=qid)
+                       if getattr(source_reviewer, "accepts_question_id", False)
+                       else source_reviewer(host, left, right))
+            if receipt.get("status") != "reviewed" or not _source_receipt_matches(receipt, left, right):
+                out["evidence_needed"] += 1
+                reason = receipt.get("reason", "invalid_source_receipt")
+                case.update(status="evidence_needed", reason=reason if isinstance(reason, str) and reason.replace("_", "").isalnum() else "invalid_source_receipt")
+                continue
+            if execution_scope is not None:
+                execution_scope.revalidate_current_question(dsn, qid, host, [left["id"], right["id"]])
+            stored = record_source_review_receipt(dsn, host, receipt)
+            if stored["status"] == "stale":
+                out["stale"] += 1
+                case.update(status="stale", reason="source_revision_changed")
+                continue
+            out["reviewed"] += 1
+            if receipt["verdict"] == "genuine_conflict":
+                if changed_revision:
+                    out["stale"] += 1  # current genuine conflict needs a freshly keyed question, never the old one
+                    case.update(status="stale", reason="revision_changed_under_review")
+                    continue
+                out["verified_conflicts"][str(qid)] = stored["receipt_id"]
+                case.update(status="verified_conflict", receipt_id=stored["receipt_id"])
+                continue
+            with connect(dsn) as conn, conn.cursor() as cur:
+                subject_merge.lock_host(cur, host, exclusive=False)
+                cur.execute("""select q.reason,q.status::text,q.resolution from knowledge.confirmation_queue q
+                               join knowledge.ledger_entry e on e.entry_id=q.entry_id
+                               where q.confirmation_id=%s and e.host_id=%s for update of q""", (qid, host))
+                current = cur.fetchone()
+                if not current or current[0] != reason_text or current[1] != "pending" or current[2] != "open":
+                    out["stale"] += 1
+                    case.update(status="stale", reason="question_changed")
+                    continue
+                cur.execute("""update knowledge.confirmation_queue set status='answered',answered_at=now(),
+                            resolution='resolved',resolved_at=now(),resolution_evidence=%s::jsonb,
+                            answer=%s::jsonb where confirmation_id=%s and status='pending' and resolution='open'""",
+                            (_json({"by": "source_review", "receipt_id": stored["receipt_id"], "verdict": receipt["verdict"]}),
+                             _json({"origin": receipt["origin"], "receipt_id": stored["receipt_id"],
+                                    "verdict": receipt["verdict"]}), qid))
+                if cur.rowcount == 1:
+                    out["resolved"] += 1
+                    case.update(status="resolved", verdict=receipt["verdict"], receipt_id=stored["receipt_id"])
+                else:
+                    out["stale"] += 1
+                    case.update(status="stale", reason="question_changed")
+        except Exception as exc:
+            out["failed"] += 1
+            case.update(status="failed", reason=type(exc).__name__)
+    return out
+
+
+def review_list(dsn, host, *, require_source_review=False, verified_source_receipt_ids=None):
     """Worktime needs_review facts still waiting for a human decision (fact level)."""
     import subject_merge
     with connect(dsn) as conn, conn.cursor() as cur:
@@ -231,6 +851,18 @@ def review_list(dsn, host):
                     where e.host_id=%s and q.rule_id='canon_contradiction' and q.status='pending' order by q.created_at""", (host,))
         for eid, idx, reason, wu, qid in cur.fetchall():
             r = json.loads(reason)
+            if require_source_review:
+                receipt_id = (verified_source_receipt_ids or {}).get(str(qid))
+                if not receipt_id:
+                    continue
+                cur.execute("""select 1 from knowledge.source_review_receipt where receipt_id=%s and host_id=%s
+                               and verdict='genuine_conflict' and
+                               ((left_fragment_id=%s and left_revision=%s and right_fragment_id=%s and right_revision=%s)
+                                or (left_fragment_id=%s and left_revision=%s and right_fragment_id=%s and right_revision=%s))
+                               limit 1""", (receipt_id, host, r.get("id"), r.get("rev"), r.get("with_id"), r.get("with_rev"),
+                                              r.get("with_id"), r.get("with_rev"), r.get("id"), r.get("rev")))
+                if not cur.fetchone():
+                    continue  # no human-facing question until a current, source-origin conflict receipt exists
             cur.execute("select alias, text from knowledge.fragment where host_id=%s and active and alias = any(%s)",
                         (host, [r["alias"], r["with"]]))
             now = dict(cur.fetchall())
@@ -258,7 +890,14 @@ def review_list(dsn, host):
                        join knowledge.subject s on s.subject_id=a.subject_id
                        join knowledge.fragment f on f.id=a.source_fragment_id
                        where a.host_id=%s and a.kind='declared' and (not f.active or f.revision <> a.source_revision)""", (host,))
+        # one question per declared alias: the dictionary keeps the written spelling and its normalized key (two rows)
+        import subject_dict as _sd
+        rechecks = {}
         for alias_, sname, falias, factive, frev, srev in cur.fetchall():
+            key_ = (sname, _sd.norm(alias_), falias)
+            if key_ not in rechecks or alias_ != _sd.norm(alias_):  # show the written spelling when there is one
+                rechecks[key_] = (alias_, sname, falias, factive, frev, srev)
+        for alias_, sname, falias, factive, frev, srev in rechecks.values():
             items.append({"entry_id": None, "fact_index": None, "work_unit_id": None, "entry_state": "canon",
                           "kind": "alias_recheck", "for": "parent", "subject": sname, "evidence_source": None,
                           "fact": f"별칭 '{alias_}' → '{sname}'",
@@ -338,6 +977,7 @@ def review_list(dsn, host):
                           "review_reasons": [f"fix_due: [{r['with']}] {fact_text.view(r['with_text'])} — 사용자 답: "
                                              + str((json.loads(answer or '{}')).get('quote'))],
                           "question_ids": [qid]})
+        items.extend(subject_merge.merge_review_list(cur, host))
         return items
 
 
@@ -477,9 +1117,10 @@ def _excerpt_now(dsn, host, fact, rewrites, fixture):
                                             mode=fixture.get("excerpt_mode"))
 
 
-def _history_max(cur, host):
+def _history_max(cur, host, domain=None):
     cur.execute("""select coalesce(max(h.history_id),0) from knowledge.fragment_history h
-                   join knowledge.fragment f on f.id=h.fragment_id where f.host_id=%s""", (host,))
+                   join knowledge.fragment f on f.id=h.fragment_id where f.host_id=%s
+                   and (%s::text is null or f.domain=%s)""", (host, domain, domain))
     return cur.fetchone()[0]
 
 
@@ -488,7 +1129,7 @@ def _start(cur, unit_id, host, partition_key, code_ref):
     cur.execute("select host_id,partition_key from knowledge.work_unit where work_unit_id=%s", (unit_id,))
     existing = _row(cur)
     if existing:
-        if (existing["host_id"], existing["partition_key"]) != (host, partition_key):
+        if existing['host_id'] != host:
             raise ValueError("work unit host/partition mismatch")
         return False
     cur.execute("""insert into knowledge.work_unit
@@ -501,7 +1142,7 @@ def _start(cur, unit_id, host, partition_key, code_ref):
         return True
     cur.execute("select host_id,partition_key from knowledge.work_unit where work_unit_id=%s", (unit_id,))
     existing = _row(cur)
-    if (existing["host_id"], existing["partition_key"]) != (host, partition_key):
+    if existing['host_id'] != host:
         raise ValueError("work unit host/partition mismatch")
     return False
 
@@ -550,8 +1191,27 @@ def code_changed_since(repo_root, code_ref, path):
 
 
 def register(dsn, judgement):
+    # Legacy direct callers retain proposed-first admission, not an authority bypass.
+    errors = wc.admission(judgement, wc.Contract.PG_LEDGER_V1)
+    if not errors:
+        try:
+            return _register(dsn, judgement)
+        except ValueError as exc:
+            errors = [wc.error('E_CONTEXT', 'register', str(exc))]
+    receipt = wc.failure_receipt(judgement, errors, stage='register', contract=wc.Contract.PG_LEDGER_V1)
+    vr.save(dsn, receipt)  # independent transaction after any rejected registration rolled back
+    raise wc.WriteContractError(errors, receipt_id=receipt['receipt_id'], request_id=receipt['request_id'])
+
+
+def _register(dsn, judgement):
+    import copy
+    judgement = copy.deepcopy(judgement)
     with connect(dsn) as conn, conn.cursor() as cur:
         host, unit = judgement["host_id"], judgement["work_unit_id"]
+        from identity_ref import resolve as resolve_ref
+        for fact in judgement.get('facts',[]):
+            if fact.get('identity_ref') is not None:
+                resolve_ref(cur,fact['identity_ref'],host,judgement['partition_key'])
         _start(cur, unit, host, judgement["partition_key"], judgement.get("baseline_code_ref"))
         entry_id = str(uuid4())
         cur.execute("""insert into knowledge.ledger_entry(entry_id,host_id,partition_key,work_unit_id,judgement_id,
@@ -567,7 +1227,7 @@ def register(dsn, judgement):
         return entry
 
 
-def _target(cur, fact):
+def _target(cur, fact, host):
     ref = fact.get("target_ref")
     if not ref:
         return None
@@ -576,7 +1236,7 @@ def _target(cur, fact):
         UUID(ref)
     except (ValueError, TypeError, AttributeError):
         return None
-    cur.execute("select id::text,revision,text,active from knowledge.fragment where id=%s", (ref,))
+    cur.execute("select id::text,revision,text,active from knowledge.fragment where id=%s and host_id=%s and active", (ref, host))
     return _row(cur)
 
 
@@ -618,16 +1278,19 @@ def _receipt(cur, entry, index, fact, fixture, stage, current=None):
     return receipt_id
 
 
-def embed_unit(dsn, unit_id):
+def embed_unit(dsn, unit_id, *, domain=None):
     """Embed the active fragments this unit absorbed that have no embedding for their current revision, after the commit
     and outside it (astra big review: embedding calls held the digestion transaction). -> count embedded; on an
     embedding outage nothing is written and the poller's embedding pass retries."""
+    from embedding_guard import assert_unit
+    assert_unit(dsn,unit_id)
     with connect(dsn) as conn, conn.cursor() as cur:
         cur.execute("""select distinct f.id::text, f.revision, f.text from knowledge.absorption a
                        join knowledge.fragment f on f.id=a.fragment_ref
                        left join knowledge.fragment_embedding e on e.fragment_id=f.id and e.revision=f.revision
                          and e.model_id=%s and e.embed_variant='plain'
-                       where a.work_unit_id=%s and f.active and e.fragment_id is null""", (embed.MODEL_ID, unit_id))
+                       where a.work_unit_id=%s and f.active and e.fragment_id is null
+                       and (%s::text is null or f.domain=%s)""", (embed.MODEL_ID, unit_id, domain, domain))
         rows = cur.fetchall()
     done = 0
     if rows:
@@ -642,23 +1305,27 @@ def embed_unit(dsn, unit_id):
                     if cur.fetchone():  # still that revision
                         _upsert_embedding(cur, fid, rev, vector)
             done = len(rows)
-    _embed_subjects(dsn, unit_id)  # independent of the passages (astra big review r3)
+    _embed_subjects(dsn, unit_id, domain=domain)  # independent of the passages (astra big review r3)
     return done
 
 
-def backfill_subject_embeddings(dsn, host, limit=50):
+def backfill_subject_embeddings(dsn, host, limit=50, *, subject_ids=None):
     """Poller retry: subjects of the host registered without an embedding (digestion registers them without one; an
     embedding outage after the commit leaves them missing, and subject_dict.nearest skips them). -> count."""
+    from embedding_guard import assert_dsn
+    assert_dsn(dsn,host)
     import subject_dict
     with connect(dsn) as conn, conn.cursor() as cur:
-        cur.execute("""select s.subject_id::text, s.name from knowledge.subject s
+        cur.execute("""select s.subject_id::text, concat_ws(': ',s.name,nullif(s.description,'')) from knowledge.subject s
                        left join knowledge.subject_embedding se on se.subject_id=s.subject_id and se.model_id=%s
-                       where s.host_id=%s and se.subject_id is null order by s.created_at limit %s""",
-                    (embed.MODEL_ID, host, limit))
+                       where s.host_id=%s and se.subject_id is null
+                         and (%s::uuid[] is null or s.subject_id=any(%s::uuid[]))
+                       order by s.created_at limit %s""",
+                    (embed.MODEL_ID, host, subject_ids, subject_ids, limit))
         rows = cur.fetchall()
     if not rows:
         return 0
-    vectors = embed.encode_queries([subject_dict.core(n) for _, n in rows])  # EmbeddingUnavailable -> caller
+    vectors = embed.encode_queries([n for _, n in rows])  # EmbeddingUnavailable -> caller
     with connect(dsn) as conn, conn.cursor() as cur:
         for (sid, _), v in zip(rows, vectors):
             cur.execute("""insert into knowledge.subject_embedding(subject_id,model_id,embedding) values (%s,%s,%s::extensions.vector)
@@ -666,21 +1333,25 @@ def backfill_subject_embeddings(dsn, host, limit=50):
     return len(rows)
 
 
-def _embed_subjects(dsn, unit_id):
+def _embed_subjects(dsn, unit_id, *, domain=None):
     """Subjects of the unit's fragments and leaves registered without an embedding (inside the digestion transaction)."""
+    from embedding_guard import assert_unit
+    assert_unit(dsn,unit_id)
     import subject_dict
     with connect(dsn) as conn, conn.cursor() as cur:
-        cur.execute("""select distinct s.subject_id::text, s.name from knowledge.absorption a
+        cur.execute("""select distinct s.subject_id::text, concat_ws(': ',s.name,nullif(s.description,'')) from knowledge.absorption a
                        join knowledge.fragment f on f.id=a.fragment_ref
                        join knowledge.fragment_leaf l on l.fragment_id=f.id
                        join knowledge.subject s on s.subject_id in (f.subject_id, l.subject_id)
                        left join knowledge.subject_embedding se on se.subject_id=s.subject_id and se.model_id=%s
-                       where a.work_unit_id=%s and se.subject_id is null""", (embed.MODEL_ID, unit_id))
+                       where a.work_unit_id=%s and se.subject_id is null
+                       and (%s::text is null or (f.domain=%s and s.domain=%s))""",
+                    (embed.MODEL_ID, unit_id, domain, domain, domain))
         rows = cur.fetchall()
     if not rows:
         return 0
     try:
-        vectors = embed.encode_queries([subject_dict.core(n) for _, n in rows])
+        vectors = embed.encode_queries([n for _, n in rows])
     except embed.EmbeddingUnavailable:
         return 0
     with connect(dsn) as conn, conn.cursor() as cur:
@@ -722,7 +1393,7 @@ def save_digestion_answers(dsn, saved):
                 continue
             idx = row.pop("fact_index")
             fact = row["judgement_body"]["facts"][idx]
-            current = _target(cur, fact) if fact.get("operation", "add") in ("update", "deprecate") else None
+            current = _target(cur, fact, row['host_id']) if fact.get("operation", "add") in ("update", "deprecate") else None
             _receipt(cur, row, idx, fact, fixture, "digestion", current)
     return len(saved)
 
@@ -743,23 +1414,37 @@ def batch(dsn, window, fixtures, *, entry_ids=None):
                     where state='proposed' and (%s::uuid[] is null or entry_id=any(%s::uuid[]))
                     order by created_at,entry_id limit %s for update""", (entry_ids, entry_ids, window))
         for entry in _rows(cur):
-            outcomes = []
-            for index, fact in enumerate(entry["judgement_body"].get("facts", [])):
-                operation = fact.get("operation", "add")
-                current = _target(cur, fact) if operation in ("update", "deprecate") else None
-                errors = runner.lint_fact(fact, strict_refs=True)["errors"]
-                if operation not in ("add", "update", "deprecate"):
-                    errors.append({"code": "E_SCHEMA", "where": f"facts.{index}.operation", "detail": "unknown operation"})
+            outcomes, checked_payload = [], []
+            body = entry['judgement_body']
+            shape_errors = wc.facts_shape(body.get('facts'))
+            if shape_errors:
+                outcomes.append({'fact_index': None, 'errors': shape_errors})
+            for index, original in enumerate(body.get('facts', []) if isinstance(body.get('facts'), list) else []):
+                if not isinstance(original, dict):
+                    continue  # already captured above, including the exact malformed value
+                import copy
+                fact = copy.deepcopy(original)
+                errors = wc.fact_shape(fact, wc.Contract.PG_LEDGER_V1)
+                operation = fact.get('operation', 'add')
+                current = _target(cur, fact, entry['host_id']) if not errors and operation in ('update', 'deprecate') else None
+                if not errors:
+                    import subject_dict
+                    fact = subject_dict.with_known_aliases(cur, entry['host_id'], fact, fact.get('domain') or entry['partition_key'])
+                    errors = wc.validate_fact(fact, wc.Contract.PG_LEDGER_V1)['errors']
                 if operation in ("update", "deprecate") and current is None:
                     errors.append({"code": "E_TARGET", "where": f"facts.{index}.target_ref", "detail": "target missing"})
                 available = fixtures.get(entry["entry_id"], [])
                 fixture = available[index] if index < len(available) else None
                 if fixture is not None:
-                    errors += runner.lint(fixture["packet"])["errors"]
-                    excerpt = fixture["packet"].get("state", {}).get("target_excerpt")
+                    fixture_errors = wc.validate_fixture(fixture, fact)
+                    errors += fixture_errors
+                    packet = fixture.get('packet', {}) if isinstance(fixture, dict) else {}
+                    packet_state = packet.get('state') if isinstance(packet, dict) else None
+                    excerpt = packet_state.get('target_excerpt') if isinstance(packet_state, dict) else None
                     if current and excerpt != current["text"]:
                         errors.append({"code": "E_TARGET", "where": f"facts.{index}.target_excerpt",
                                        "detail": "target_excerpt differs from target fragment text"})
+                checked_payload.append({'fact_index': index, 'fact': fact, 'fixture': fixture, 'target': current})
                 if errors:
                     outcomes.append({"fact_index": index, "errors": errors})
                 elif fixture is None:
@@ -789,9 +1474,18 @@ def batch(dsn, window, fixtures, *, entry_ids=None):
                     state = "eligible"
                 elif unit_status == "abandoned":
                     state = "expired"
+            validation_id = None
+            if state == 'rejected_input':
+                reasons = [{**e, 'fact_index': o['fact_index']} for o in outcomes for e in o.get('errors', [])]
+                receipt = wc.failure_receipt(body, reasons, stage='worktime', contract=wc.Contract.PG_LEDGER_V1,
+                                             entry=entry, checked=checked_payload)
+                validation_id = vr.insert(cur, receipt)  # same transaction as rejected_input + event
             if state != "proposed":
-                _transition(cur, entry, state, "runner")
-            results.append({"entry_id": entry["entry_id"], "state": state, "facts": outcomes})
+                _transition(cur, entry, state, "runner", validation_receipt_ref=validation_id)
+            result = {"entry_id": entry["entry_id"], "state": state, "facts": outcomes}
+            if validation_id:
+                result.update(validation_receipt_id=validation_id, request_id=receipt['request_id'])
+            results.append(result)
     return results
 
 
@@ -967,6 +1661,12 @@ def _vector_contradictions(dsn, host, fid, text, asked, judge, budget=None, cach
     import fact_text
     hits = [h for h in search(dsn, host, fact_text.view(text), limit=6, mode="hybrid", expand=False)
             if str(h["id"]) != fid and h["alias"] not in asked]
+    with connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute('''select b.id::text from knowledge.fragment a join knowledge.fragment b
+            on b.host_id=a.host_id and b.domain=a.domain and b.subject_id=a.subject_id
+            where a.id=%s''', (fid,))
+        allowed = {r[0] for r in cur.fetchall()}
+    hits = [h for h in hits if str(h['id']) in allowed]
     if not hits:
         return []
     with connect(dsn) as conn, conn.cursor() as cur:
@@ -1022,12 +1722,13 @@ def _leaf_pairs(cur, host, fid, limit=60):
         return None
     # astra warn review: a leaf kept with a Korean connective may hold a second fact about another subject; such a
     # fragment is compared with the result leaves of every subject (bounded), not only its own subject's
-    wide = any(fact_form.warnings(t) for t, _, _ in own)
+    wide = False  # G16: contradiction comparisons never cross object identity
     cur.execute("""select f.alias, f.form, l.text, l.subject_id::text, f.text from knowledge.fragment_leaf l
                    join knowledge.fragment f on f.id=l.fragment_id and l.revision=f.revision
                    where f.host_id=%s and f.active and f.id<>%s and l.role='then'
+                   and f.domain=(select domain from knowledge.fragment where id=%s)
                    and (%s or l.subject_id = any(%s::uuid[]))
-                   order by f.updated_at desc limit %s""", (host, fid, wide, subjects, limit))
+                   order by f.updated_at desc limit %s""", (host, fid, fid, wide, subjects, limit))
     rows = cur.fetchall()
     if not wide:
         # astra warn review r2: an existing canon leaf kept with a warning may hold a fact about this subject under
@@ -1036,7 +1737,8 @@ def _leaf_pairs(cur, host, fid, limit=60):
                        join knowledge.fragment f on f.id=l.fragment_id and l.revision=f.revision
                        where f.host_id=%s and f.active and f.id<>%s and l.role='then'
                        and not (l.subject_id = any(%s::uuid[])) order by f.updated_at desc limit 200""", (host, fid, subjects))
-        warned = [r_ for r_ in cur.fetchall() if fact_form.warnings(r_[2])][:30]
+        cur.fetchall()
+        warned = []  # different subjects are not contradiction candidates
         rows += warned
         warned_ids = {id(r_) for r_ in warned}
     else:
@@ -1196,7 +1898,8 @@ def _names_judge(judge, names):
     return wrapped
 
 
-def _scan_fragment(dsn, host, eid, idx, fid, judge, group_limit=30, leaf_limit=60, mark_scanned=True):
+def _scan_fragment(dsn, host, eid, idx, fid, judge, group_limit=30, leaf_limit=60, mark_scanned=True,
+                   source_reviewer=None, require_source_review=False):
     """One canonical fragment against nearby canon (shared by unit scans and stage-2 rescans). -> (contradictions,
     subject generation judged under)."""
     import capture_audit
@@ -1261,12 +1964,36 @@ def _scan_fragment(dsn, host, eid, idx, fid, judge, group_limit=30, leaf_limit=6
             answers = njudge({"fact": row[1]}, [g["text"] for g in plain], CANON_Q)
             bad += [g for g, a in _judged(plain, answers) if capture_audit._noul(a) >= CONTRA_KEEP]
     elif row and row[2]:
-        hits = group if row[3] else [h for h in search(dsn, host, row[1], limit=6, mode="hybrid", expand=False)
-                                     if str(h["id"]) != fid]  # fragments from before the subject dictionary
+        hits = group if row[3] else []  # No known object identity: never compare across subjects/domains.
         if hits:
             answers = njudge({"fact": row[1]}, [h["text"] for h in hits], CANON_Q)
             bad = [h for h, a in _judged(hits, answers) if capture_audit._noul(a) >= CONTRA_KEEP]
     bad = list({h["alias"]: h for h in bad}.values())
+    evidence_needed = 0
+    if bad and require_source_review:
+        reviewed_bad = []
+        for candidate in bad:
+            with connect(dsn) as conn, conn.cursor() as cur:
+                cur.execute("""select id::text,revision,text,source,active from knowledge.fragment
+                               where host_id=%s and (id=%s or alias=%s)""", (host, fid, candidate["alias"]))
+                fragments = {r[0]: {"id": r[0], "revision": r[1], "text": r[2], "source": r[3], "active": r[4]}
+                             for r in cur.fetchall()}
+            other = next((v for k, v in fragments.items() if k != fid), None)
+            own = fragments.get(fid)
+            if not source_reviewer or not own or not other or not own["active"] or not other["active"]:
+                evidence_needed += 1
+                continue
+            verdict = source_reviewer(host, own, other)
+            if verdict.get("status") != "reviewed" or not _source_receipt_matches(verdict, own, other):
+                evidence_needed += 1
+                continue
+            stored = record_source_review_receipt(dsn, host, verdict)
+            if stored["status"] == "stale":
+                evidence_needed += 1
+                continue
+            if verdict.get("verdict") == "genuine_conflict":
+                reviewed_bad.append(candidate)
+        bad = reviewed_bad
     with connect(dsn) as conn, conn.cursor() as cur:
         subject_merge.lock_host(cur, host, exclusive=False)  # lock order: host dictionary lock before rows
         # astra 0012 round 4: lock the host's active canon rows (FOR SHARE blocks any writer's UPDATE until this
@@ -1295,13 +2022,13 @@ def _scan_fragment(dsn, host, eid, idx, fid, judge, group_limit=30, leaf_limit=6
                                           "with_rev": other_[1] if other_ else None})))
         for h in list({h["alias"]: h for h in exceptions}.values()):
             _add_exception(cur, host, eid, idx, row[0], row[1], h["alias"], h["text"])
-        if not bad and mark_scanned:
+        if not bad and not evidence_needed and mark_scanned:
             cur.execute("""insert into knowledge.confirmation_queue(entry_id,fact_index,rule_id,reason,status,answered_at)
                         values (%s,%s,'canon_scanned','{}','answered',now())""", (eid, idx))
-    return len(bad), gen0
+    return len(bad), gen0, evidence_needed
 
 
-def scan_contradictions(dsn, unit_id, judge):
+def scan_contradictions(dsn, unit_id, judge, *, source_reviewer=None, require_source_review=False):
     """After digestion (schema-delta '사용자에게 묻는 것은 모순뿐'): every fragment this unit made canonical is compared
     with nearby canonical fragments; contradictions stay in the canon and are logged in confirmation_queue
     (rule canon_contradiction) so the next session asks the user. judge(state, texts, question) -> [{noul}]."""
@@ -1314,13 +2041,16 @@ def scan_contradictions(dsn, unit_id, judge):
                                     and q.fact_index=a.fact_index and q.rule_id in ('canon_scanned','canon_contradiction'))""",
                     (unit_id,))
         todo = cur.fetchall()
-    found = 0
+    found, evidence_needed = 0, 0
     for eid, idx, fid, host in todo:
-        found += _scan_fragment(dsn, host, eid, idx, fid, judge)[0]
-    return {"scanned": len(todo), "contradictions": found}
+        result = _scan_fragment(dsn, host, eid, idx, fid, judge,
+                                source_reviewer=source_reviewer, require_source_review=require_source_review)
+        found += result[0]
+        evidence_needed += result[2]
+    return {"scanned": len(todo), "contradictions": found, "evidence_needed": evidence_needed}
 
 
-def rescan_fragments(dsn, judge, limit=3):
+def rescan_fragments(dsn, judge, limit=3, *, fragment_ids=None):
     """Stage 2: fragments queued by a subject merge or undo are compared again with the (now joined) subject, with
     wider candidate limits (astra merge review P1-6). A judgement made under an older generation fails and retries."""
     done, failed = 0, 0
@@ -1328,7 +2058,8 @@ def rescan_fragments(dsn, judge, limit=3):
         return {"rescanned": 0, "failed": 0}
     with connect(dsn) as conn, conn.cursor() as cur:
         cur.execute("""select fragment_id::text, host_id from knowledge.fragment_rescan where done_at is null
-                       group by 1, 2 order by min(requested_at) limit %s""", (limit,))
+                       and (%s::uuid[] is null or fragment_id=any(%s::uuid[]))
+                       group by 1, 2 order by min(requested_at) limit %s""", (fragment_ids, fragment_ids, limit))
         todo = cur.fetchall()
     for fid, host in todo:
         with connect(dsn) as conn, conn.cursor() as cur:
@@ -1338,8 +2069,8 @@ def rescan_fragments(dsn, judge, limit=3):
         try:
             if hit:  # a fragment with no absorption (pre-ledger) is still compared when its neighbours are rescanned
                 # no candidate cap (astra merge r1 P1-6): every fragment of the joined subject is compared
-                _, gen = _scan_fragment(dsn, host, hit[0], hit[1], fid, judge, group_limit=None, leaf_limit=None,
-                                        mark_scanned=False)
+                _, gen, _ = _scan_fragment(dsn, host, hit[0], hit[1], fid, judge, group_limit=None, leaf_limit=None,
+                                           mark_scanned=False)
                 outcome = "scanned"
             else:
                 # a pre-ledger fragment has no entry to hang a question on; it is still compared as the neighbour of every
@@ -1431,7 +2162,140 @@ def _merged_into(cur, host, side):
     return _side(cur, host, rows[0][0], None) if len(rows) == 1 else "untracked"
 
 
-def recheck_contradictions(dsn, judge, limit=5):
+def source_review_historical_pending(dsn, source_reviewer, *, limit=2, host=None, after_id=None, question_ids=None,
+                                     execution_scope=None):
+    """Freshly source-review answered/resolved historical contradictions without changing their answers.
+
+    Current non-conflict proof is append-only. A verified current conflict creates a new ordinary pending
+    question at current revisions; the historical answered row and its answer remain untouched.
+    """
+    import subject_merge
+    out = {"attempted": [], "reviewed": 0, "evidence_needed": 0, "stale": 0,
+           "failed": 0, "reopened": 0, "last_id": after_id, "cursor_wrapped": False}
+    if limit < 1:
+        return out
+    with connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute("""select q.confirmation_id,q.entry_id::text,q.fact_index,e.host_id,q.reason
+            from knowledge.confirmation_queue q join knowledge.ledger_entry e on e.entry_id=q.entry_id
+            where q.rule_id='canon_contradiction' and q.status='answered' and q.resolution='resolved'
+              and (%s is null or e.host_id=%s) and (%s::bigint[] is null or q.confirmation_id=any(%s::bigint[]))
+              and (%s is null or q.confirmation_id>%s)
+              and (q.reason::jsonb ? 'id') and (q.reason::jsonb ? 'with_id')
+              and not exists (
+                select 1 from knowledge.source_review_receipt sr
+                join knowledge.fragment sl on sl.host_id=sr.host_id and sl.id=sr.left_fragment_id
+                join knowledge.fragment srgt on srgt.host_id=sr.host_id and srgt.id=sr.right_fragment_id
+                where sr.host_id=e.host_id and sl.active and srgt.active
+                  and ((sr.left_fragment_id=(q.reason::jsonb->>'id')::uuid
+                        and sr.right_fragment_id=(q.reason::jsonb->>'with_id')::uuid
+                        and sr.left_revision=sl.revision and sr.right_revision=srgt.revision)
+                    or (sr.right_fragment_id=(q.reason::jsonb->>'id')::uuid
+                        and sr.left_fragment_id=(q.reason::jsonb->>'with_id')::uuid
+                        and sr.right_revision=sl.revision and sr.left_revision=srgt.revision)))
+            order by q.confirmation_id limit %s""", (host, host, question_ids, question_ids, after_id, after_id, limit))
+        pending = cur.fetchall()
+        if after_id is not None and len(pending) < limit:
+            cur.execute("""select q.confirmation_id,q.entry_id::text,q.fact_index,e.host_id,q.reason
+                from knowledge.confirmation_queue q join knowledge.ledger_entry e on e.entry_id=q.entry_id
+                where q.rule_id='canon_contradiction' and q.status='answered' and q.resolution='resolved'
+                  and (%s is null or e.host_id=%s) and (%s::bigint[] is null or q.confirmation_id=any(%s::bigint[]))
+                  and q.confirmation_id<=%s
+                  and (q.reason::jsonb ? 'id') and (q.reason::jsonb ? 'with_id')
+                  and not exists (select 1 from knowledge.source_review_receipt sr
+                    join knowledge.fragment sl on sl.host_id=sr.host_id and sl.id=sr.left_fragment_id
+                    join knowledge.fragment srgt on srgt.host_id=sr.host_id and srgt.id=sr.right_fragment_id
+                    where sr.host_id=e.host_id and sl.active and srgt.active
+                      and ((sr.left_fragment_id=(q.reason::jsonb->>'id')::uuid
+                        and sr.right_fragment_id=(q.reason::jsonb->>'with_id')::uuid
+                        and sr.left_revision=sl.revision and sr.right_revision=srgt.revision)
+                      or (sr.right_fragment_id=(q.reason::jsonb->>'id')::uuid
+                        and sr.left_fragment_id=(q.reason::jsonb->>'with_id')::uuid
+                        and sr.right_revision=sl.revision and sr.left_revision=srgt.revision)))
+                order by q.confirmation_id limit %s""", (host, host, question_ids, question_ids, after_id, limit-len(pending)))
+            seen = {r[0] for r in pending}
+            wrapped = [r for r in cur.fetchall() if r[0] not in seen]
+            pending.extend(wrapped)
+            out["cursor_wrapped"] = bool(wrapped) or not pending
+    for qid, entry_id, fact_index, qhost, reason_text in pending:
+        out["last_id"] = qid
+        item = {"question_id": qid}
+        out["attempted"].append(item)
+        try:
+            reason = json.loads(reason_text)
+            with connect(dsn) as conn, conn.cursor() as cur:
+                cur.execute("""select id::text,revision,text,source,active,alias from knowledge.fragment
+                    where host_id=%s and id=any(%s::uuid[]) order by id""",
+                    (qhost, [reason.get("id"), reason.get("with_id")]))
+                rows = cur.fetchall()
+            sides = {r[0]: {"id": r[0], "revision": r[1], "text": r[2], "source": r[3],
+                            "active": r[4], "alias": r[5]} for r in rows}
+            left, right = sides.get(reason.get("id")), sides.get(reason.get("with_id"))
+            if execution_scope is not None and execution_scope.pair_for_question(qid) != tuple(sorted((str(reason.get("id")), str(reason.get("with_id"))))):
+                out["evidence_needed"] += 1
+                item.update(status="evidence_needed", reason="root_pair_not_lineage_admitted")
+                continue
+            if not left or not right or not left["active"] or not right["active"]:
+                out["evidence_needed"] += 1
+                item.update(status="evidence_needed", reason="current_source_fragment_missing")
+                continue
+            receipt = (source_reviewer(qhost, left, right, question_id=qid)
+                       if getattr(source_reviewer, "accepts_question_id", False)
+                       else source_reviewer(qhost, left, right))
+            if receipt.get("status") != "reviewed" or not _source_receipt_matches(receipt, left, right):
+                out["evidence_needed"] += 1
+                why = receipt.get("reason", "invalid_source_receipt")
+                item.update(status="evidence_needed", reason=why if isinstance(why, str) and why.replace("_", "").isalnum()
+                            else "invalid_source_receipt")
+                continue
+            if execution_scope is not None:
+                execution_scope.revalidate_current_question(dsn, qid, qhost, [left["id"], right["id"]])
+            stored = record_source_review_receipt(dsn, qhost, receipt)
+            if stored.get("status") == "stale":
+                out["stale"] += 1
+                item.update(status="stale", reason="source_revision_changed")
+                continue
+            out["reviewed"] += 1
+            item.update(status=stored["status"], receipt_id=stored["receipt_id"], verdict=receipt["verdict"])
+            if receipt["verdict"] != "genuine_conflict":
+                continue
+            with connect(dsn) as conn, conn.cursor() as cur:
+                subject_merge.lock_host(cur, qhost, exclusive=False)
+                cur.execute("""select q.status::text,q.resolution,q.reason from knowledge.confirmation_queue q
+                    join knowledge.ledger_entry e on e.entry_id=q.entry_id
+                    where q.confirmation_id=%s and e.host_id=%s for update of q""", (qid, qhost))
+                current = cur.fetchone()
+                cur.execute("""select id::text,revision,text,active from knowledge.fragment
+                    where host_id=%s and id=any(%s::uuid[]) order by id for share""",
+                    (qhost, [reason.get("id"), reason.get("with_id")]))
+                now_sides = {row[0]: row[1:] for row in cur.fetchall()}
+                if (not current or current[0] != "answered" or current[1] != "resolved"
+                        or current[2] != reason_text or set(now_sides) != {left["id"], right["id"]}
+                        or now_sides[left["id"]][0] != left["revision"]
+                        or now_sides[right["id"]][0] != right["revision"]
+                        or not now_sides[left["id"]][2] or not now_sides[right["id"]][2]):
+                    out["stale"] += 1
+                    item.update(status="stale", reason="historical_question_or_fragment_changed")
+                    continue
+                cur.execute("""insert into knowledge.confirmation_queue(entry_id,fact_index,rule_id,reason,resolution)
+                    values (%s,%s,'canon_contradiction',%s,'open') on conflict do nothing
+                    returning confirmation_id""",
+                    (entry_id, fact_index, _json({"alias": left["alias"], "text": left["text"],
+                        "with": right["alias"], "with_text": right["text"], "id": left["id"],
+                        "rev": left["revision"], "with_id": right["id"], "with_rev": right["revision"]})))
+                created = cur.fetchone()
+                if created:
+                    out["reopened"] += 1
+                    item.update(followup_question_id=created[0])
+                else:
+                    item.update(followup="already_current_or_protected")
+        except Exception as exc:
+            out["failed"] += 1
+            item.update(status="failed", reason=type(exc).__name__)
+    return out
+
+
+def recheck_contradictions(dsn, judge, limit=5, *, source_review_required=False, host=None, question_ids=None,
+                           execution_scope=None):
     """0012: judge again the contradictions whose side changed (or retired) since they were judged, oldest-checked first.
     Retired side -> resolved; judged not contradicting -> resolved with the revisions judged; still contradicting ->
     this row is superseded (keeps its answer) and a new question is asked with the current texts. Applied with a
@@ -1441,8 +2305,22 @@ def recheck_contradictions(dsn, judge, limit=5):
     import subject_merge
     out = {"rechecked": 0, "resolved": 0, "reopened": 0, "failed": 0, "retried": 0}
     with connect(dsn) as conn, conn.cursor() as cur:
-        cur.execute("select q.confirmation_id " + _RECHECK_DUE +
-                    " order by q.rechecked_at nulls first, q.confirmation_id limit %s", (limit,))
+        source_gate = (" and not (q.status='pending' and q.resolution='open')"
+            " and exists (select 1 from knowledge.source_review_receipt sr"
+            " join knowledge.fragment sl on sl.host_id=sr.host_id and sl.id=sr.left_fragment_id"
+            " join knowledge.fragment srgt on srgt.host_id=sr.host_id and srgt.id=sr.right_fragment_id"
+            " where sr.host_id=e.host_id and sl.active and srgt.active"
+            " and ((sr.left_fragment_id=(q.reason::jsonb->>'id')::uuid"
+            " and sr.right_fragment_id=(q.reason::jsonb->>'with_id')::uuid"
+            " and sr.left_revision=sl.revision and sr.right_revision=srgt.revision)"
+            " or (sr.right_fragment_id=(q.reason::jsonb->>'id')::uuid"
+            " and sr.left_fragment_id=(q.reason::jsonb->>'with_id')::uuid"
+            " and sr.right_revision=sl.revision and sr.left_revision=srgt.revision)))"
+            if source_review_required else "")
+        cur.execute("select q.confirmation_id " + _RECHECK_DUE + source_gate +
+                    " and (%s is null or e.host_id=%s) and (%s::bigint[] is null or q.confirmation_id=any(%s::bigint[]))"
+                    " order by q.rechecked_at nulls first, q.confirmation_id limit %s",
+                    (host, host, question_ids, question_ids, limit))
         due = [r[0] for r in cur.fetchall()]
     for qid in due:
         out["rechecked"] += 1
@@ -1451,9 +2329,12 @@ def recheck_contradictions(dsn, judge, limit=5):
                 cur.execute("""select q.reason, q.resolution, e.host_id from knowledge.confirmation_queue q
                                join knowledge.ledger_entry e on e.entry_id=q.entry_id where q.confirmation_id=%s""", (qid,))
                 reason, resolution, host = cur.fetchone()
+                r = json.loads(reason)
+                if execution_scope is not None:
+                    execution_scope.revalidate_current_question(dsn, qid, host,
+                        [r.get("id"), r.get("with_id")])
                 gen0 = subject_merge.generation(cur, host)  # astra merge r1 P1-5: a merge/undo meanwhile retries
                 cur.execute("update knowledge.confirmation_queue set rechecked_at=now() where confirmation_id=%s", (qid,))
-                r = json.loads(reason)
                 a, b = _side(cur, host, r.get("id"), r["alias"]), _side(cur, host, r.get("with_id"), r["with"])
                 merged = {}
                 for name in ("a", "b"):
@@ -1569,33 +2450,49 @@ def recheck_contradictions(dsn, judge, limit=5):
     return out
 
 
-def _assign_subject(cur, host, fact, fixture):
+def _assign_subject(cur, host, fact, fixture, domain):
     """Digestion is the dictionary's only writer: reuse the routed subject (and its name) or register the name."""
     import subject_dict
+    if fact.get('identity_ref') is not None:
+        from identity_ref import resolve
+        obj = resolve(cur,fact['identity_ref'],host,domain)
+        return obj['subject_id'], {**fact,'subject_id':obj['subject_id']}
+    if 'leaf_provisional' in (fixture or {}):
+        fact = {**fact, 'leaf_provisional': fixture['leaf_provisional']}
     name = fact.get("subject")
     if not isinstance(name, str) or not name.strip():
         return None, fact
+    def existing(sid, current):
+        obj = subject_dict.follow(cur, host, sid)
+        return obj["subject_id"], {**current, "subject_type":obj["subject_type"], "subject_description":obj["description"], "parent_subject":obj.get("parent_subject")}
     routed = (fixture or {}).get("subject_routed") or {}
     # astra alias r2: the dictionary as it is now (under the spelling lock) wins over a routing decided before this
     # transaction -- another digestion may have declared this name an alias of another subject meanwhile
-    subject_dict._lock_name(cur, host, name)
-    hit = subject_dict.lookup(cur, host, name)  # a spelling (or its core without 화면/기능/…) is already known
+    subject_dict._lock_name(cur, host, name, domain)
+    hit = subject_dict.lookup(cur, host, name, domain)  # a spelling (or its core without 화면/기능/…) is already known
     if hit and hit.get("kind") in ("declared", "merged"):
-        return hit["subject_id"], fact  # a declared or merged other name: same subject id, the text keeps the written name
+        return existing(hit["subject_id"], fact)  # a declared or merged other name: same subject id, the text keeps the written name
     if hit:
         routed = {"subject_id": hit["subject_id"], "name": hit["name"]}
+    if routed.get("subject_id"):
+        cur.execute('select 1 from knowledge.subject where subject_id=%s and host_id=%s and domain=%s',
+                    (routed['subject_id'], host, domain))
+        if not cur.fetchone():
+            routed = {}  # a host-wide old routing cannot cross the representative subject boundary
     if routed.get("subject_id"):  # stage 2: a routing decided before a merge goes to the surviving subject
         import subject_merge
         rid, rname = subject_merge.root(cur, routed["subject_id"])
         if rid and rid != routed["subject_id"]:
-            return rid, fact  # the routed name was merged away: keep the written text, use the survivor's id
+            return existing(rid, fact)  # the routed name was merged away: keep the written text, use the survivor's id
     if routed.get("subject_id"):
         subject_dict.add_alias(cur, host, name, routed["subject_id"])
-        text = subject_dict.rewrite(fact["fact"], name, routed["name"])
-        if routed["name"] != name and routed["name"] in text:
-            fact, _ = runner.normalize_fact({**fact, "fact": text, "subject": routed["name"], "subject_as_written": name})
-        return routed["subject_id"], fact
-    return subject_dict.register(cur, host, name, routed.get("vector"), allow_embed=False), fact
+        if routed['name'] != name or fact.get('aliases'):
+            aliases=list(dict.fromkeys([*fact.get('aliases',[]),name]))
+            return existing(routed['subject_id'], {**fact,'subject':routed['name'],'aliases':[a for a in aliases if a != routed['name']]})
+        return existing(routed["subject_id"], fact)
+    return subject_dict.register(cur, host, name, routed.get("vector"), allow_embed=False, domain=domain,
+                                 subject_type=fact.get("subject_type"), description=fact.get("subject_description"),
+                                 parent_subject=fact.get("parent_subject")), fact
 
 
 def _register_aliases(cur, host, entry_id, fact_index, fact, subject_id, fragment_id, revision):
@@ -1607,6 +2504,11 @@ def _register_aliases(cur, host, entry_id, fact_index, fact, subject_id, fragmen
         return
     for alias in fact.get("aliases") or []:
         outcome, hit = subject_dict.add_declared_alias(cur, host, alias, subject_id, fragment_id, revision)
+        if outcome in ('added','same') and alias != subject_dict.norm(alias):
+            # Keep the exact paid spelling as well as the legacy normalized lookup key.
+            cur.execute("""insert into knowledge.subject_alias(host_id,alias,subject_id,kind,source_fragment_id,source_revision)
+                values(%s,%s,%s,'declared',%s,%s) on conflict(host_id,domain,alias) do nothing""",
+                (host,alias,subject_id,fragment_id,revision))
         if outcome == "conflict":
             cur.execute("""insert into knowledge.confirmation_queue(entry_id,fact_index,rule_id,reason)
                         values (%s,%s,'alias_conflict',%s)""",
@@ -1625,31 +2527,48 @@ def _form_of(fact):
 
 
 def _write_form(cur, host, fragment_id, revision, fact, subject_id):
-    """0010: one fragment_leaf row per sentence; a leaf's subject is the fact subject when the leaf states it, otherwise
-    the leaf's own head noun matched or registered in the dictionary (digestion is its only writer)."""
+    """A leaf references its fact object or an existing resolved dictionary object, never a new head phrase."""
     import fact_form
     import subject_dict
     form = _form_of(fact)
+    cur.execute('select domain from knowledge.fragment where id=%s and host_id=%s', (fragment_id, host))
+    domain = cur.fetchone()[0]
     subject = fact.get("subject") if isinstance(fact.get("subject"), str) else ""
     for ord_, leaf in enumerate(fact_form.leaves(form)):
         sid = None
-        if subject and subject in leaf["text"]:
+        link = next((x for x in fact.get('leaf_links', []) if x.get('ord') == ord_), None)
+        if fact.get('leaf_reference_mode') == 'own':
+            # Unit-first authoring stores no foreign-object link, even for other-domain mentions.
+            sid = subject_id if subject and subject in leaf['text'] else None
+        elif link:
+            sid = subject_dict.follow(cur, host, link['subject_id'])['subject_id']
+        elif any(h.get('ord') == ord_ and h.get('text') == leaf['text'] and h.get('subject_id')
+                 for h in fact.get('leaf_provisional', [])):
+            # Only the partition actor materializes a provisional foreign-object reference.
+            hint = next(h for h in fact['leaf_provisional'] if h.get('ord') == ord_ and h.get('text') == leaf['text'] and h.get('subject_id'))
+            sid = subject_dict.follow(cur, host, hint['subject_id'])['subject_id']
+        elif subject and subject in leaf["text"]:
             sid = subject_id
         else:
             head = runner.SUBJECT_HEAD.match(leaf["text"] + " ")
             if head and head.group(1).strip():
-                sid = subject_dict.register(cur, host, head.group(1).strip(), allow_embed=False)
+                hit = subject_dict.lookup(cur, host, head.group(1).strip(), domain)
+                sid = hit["subject_id"] if hit else None
         cur.execute("""insert into knowledge.fragment_leaf(fragment_id,revision,ord,role,text,subject_id,polarity)
                        values (%s,%s,%s,%s,%s,%s,%s)""", (fragment_id, revision, ord_, leaf["role"], leaf["text"], sid, leaf["polarity"]))
 
 
-def _canon_duplicate(cur, host, fact, changing=frozenset()):
+def _canon_duplicate(cur, host, fact, changing=frozenset(), domain=None):
     """Alias of an active canonical fact of the same subject that is the same fact (dedup.same_fact), else None.
     Read only; the subject is looked up, never registered here."""
     import dedup
     import subject_dict
     name = fact.get("subject")
-    hit = subject_dict.lookup(cur, host, name) if isinstance(name, str) and name.strip() else None
+    if fact.get('identity_ref') is not None:
+        from identity_ref import resolve
+        hit = resolve(cur,fact['identity_ref'],host,domain)
+    else:
+        hit = subject_dict.lookup(cur, host, name, domain) if isinstance(name, str) and name.strip() else None
     if not hit:
         return None
     cur.execute("""select id::text, alias, text, revision from knowledge.fragment where host_id=%s and subject_id=%s and active
@@ -1695,8 +2614,29 @@ def _atomic(entry):
     return bool(body.get("atomic")) or any(f.get("operation") in ("update", "deprecate") for f in body.get("facts", []))
 
 
-def digest(dsn, unit_id, apply=False, fixtures=None):
-    # One transaction covers both the fresh recheck and every resulting write.
+def digest(dsn, unit_id, apply=False, fixtures=None, *, domain=None):
+    # One transaction per domain part, never one host-wide transaction.
+    import domain_router
+    from embedding_guard import assert_host
+    with connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute('select host_id from knowledge.work_unit where work_unit_id=%s', (unit_id,))
+        model_host = cur.fetchone()
+        if model_host:
+            assert_host(cur, model_host[0])
+    if domain is None:
+        parts = domain_router.route_pending(dsn, unit_id)
+        if not parts:
+            with connect(dsn) as conn, conn.cursor() as cur:
+                cur.execute('select status::text from knowledge.work_unit where work_unit_id=%s', (unit_id,))
+                row = cur.fetchone()
+            return {'status': 'noop' if row and row[0] == 'completed' else 'not_completed'}
+        results = [digest(dsn, unit_id, apply, fixtures, domain=d) for _, d in parts]
+        if len(results) == 1:
+            return results[0]
+        return {'status': 'needs_recheck' if any(r['status'] == 'needs_recheck' for r in results) else 'processed',
+                'receipt_ids': [x for r in results for x in r.get('receipt_ids', [])],
+                'count': sum(r.get('count', 0) for r in results),
+                'partitions': dict(zip([d for _, d in parts], results))}
     class Recheck(Exception):
         def __init__(self, receipt, why="recheck"):
             self.receipt, self.why = receipt, why
@@ -1705,21 +2645,29 @@ def digest(dsn, unit_id, apply=False, fixtures=None):
             import subject_merge
             cur.execute("select host_id from knowledge.work_unit where work_unit_id=%s", (unit_id,))
             host_row = cur.fetchone()
-            if host_row:  # astra merge r1 P1-4: the host dictionary lock first, exclusive -- digestion writes the dictionary
-                subject_merge.lock_host(cur, host_row[0], exclusive=True)
+            if host_row:
+                subject_merge.lock_host(cur, host_row[0], exclusive=False)
+                domain_router.lock_partition(cur, host_row[0], domain)
             cur.execute("""select status::text,host_id,baseline_history_id,baseline_code_ref
-                        from knowledge.work_unit where work_unit_id=%s for update""", (unit_id,))
+                        from knowledge.work_unit where work_unit_id=%s""", (unit_id,))
             unit = _row(cur)
             if not unit or unit["status"] != "completed":
                 return {"status": "not_completed"}
-            subject_gen = subject_merge.generation(cur, unit["host_id"])
+            subject_gen = subject_merge.generation(cur, unit['host_id'], domain=domain)
+            cur.execute('''select p.entry_id::text,p.fact_index from knowledge.digest_part p
+                join knowledge.ledger_entry e using(entry_id)
+                where e.work_unit_id=%s and p.domain=%s''', (unit_id, domain))
+            part = set(cur.fetchall())
             cur.execute("""select entry_id::text,host_id,partition_key,work_unit_id::text,judgement_id,
                         judgement_version,judgement_body,state::text from knowledge.ledger_entry
-                        where work_unit_id=%s and state in ('eligible','provisional') order by created_at for update""", (unit_id,))
+                        where work_unit_id=%s and state in ('eligible','provisional','absorbed','retained_as_evidence','review_queue')
+                        order by created_at""", (unit_id,))
             candidates = []
             rows_ = []
             change_waits = False
             for entry in _rows(cur):
+                if not any(e == entry['entry_id'] for e, _ in part):
+                    continue
                 answers, done = _review_answers(cur, entry["entry_id"]), _absorbed_facts(cur, entry["entry_id"])
                 parked = _pending_digest(cur, entry["entry_id"])
                 cur.execute("""select fact_index, reason from knowledge.confirmation_queue where entry_id=%s and rule_id=%s
@@ -1730,7 +2678,8 @@ def digest(dsn, unit_id, apply=False, fixtures=None):
                     m = re.search(r"지금 r(\d+)", why or "")
                     if m:
                         stale_ok[i] = int(m.group(1))
-                recs = _receipts(cur, entry["entry_id"], "worktime")
+                recs = [r for r in _receipts(cur, entry['entry_id'], 'worktime')
+                        if (entry['entry_id'], r['fact_index']) in part]
                 facts_ = entry["judgement_body"]["facts"]
                 for r in recs:
                     i = r["fact_index"]
@@ -1743,11 +2692,15 @@ def digest(dsn, unit_id, apply=False, fixtures=None):
             cur.execute("""select entry_id::text, state::text, judgement_body from knowledge.ledger_entry
                         where work_unit_id=%s and state in ('proposed','review_queue')""", (unit_id,))
             for eid_, st_, body_ in cur.fetchall():
+                if not any(e == eid_ for e, _ in part):
+                    continue
                 if st_ == "proposed":
-                    return {"status": "waiting", "why": "an entry of the unit is not checked yet"}
+                    return {"status": "waiting", "why": WAIT_UNCHECKED}
                 answers_, done_, parked_ = _review_answers(cur, eid_), _absorbed_facts(cur, eid_), _pending_digest(cur, eid_)
                 for r_ in _receipts(cur, eid_, "worktime"):
                     i_ = r_["fact_index"]
+                    if (eid_, i_) not in part:
+                        continue
                     waits_ = i_ in parked_ or (r_["combined"] == "needs_review" and answers_.get(i_) != "approve")
                     if (waits_ and i_ not in done_ and answers_.get(i_) != "reject"
                             and body_["facts"][i_].get("operation") in ("update", "deprecate")):
@@ -1811,13 +2764,13 @@ def digest(dsn, unit_id, apply=False, fixtures=None):
                             i in ans_ or i in done_ for i in range(len(ent["judgement_body"].get("facts", [])))):
                         _transition(cur, ent, "closed", "digester")
             flags = []
-            history_max = _history_max(cur, unit["host_id"])
+            history_max = _history_max(cur, unit['host_id'], domain)
             cur.execute("select repo_locator from knowledge.host where host_id=%s", (unit["host_id"],))
             repo_root = cur.fetchone()[0]
             changed = unit["baseline_history_id"] is not None and history_max > unit["baseline_history_id"]
             stale = [r["receipt_id"] for _, r, f in candidates if
                      (r["target_fragment_id"] and
-                      (not _target(cur, f) or _target(cur, f)["revision"] != r["target_revision_seen"])) or
+                      (not _target(cur, f, unit['host_id']) or _target(cur, f, unit['host_id'])["revision"] != r["target_revision_seen"])) or
                      (f.get("operation", "add") == "add" and changed)]
             # astra direction review P1 (2026-10-01): one final change plan. The adds of this unit are judged against
             # the canon this commit leaves: merged updates, deprecations, nothing superseded or overlapping.
@@ -1830,16 +2783,21 @@ def digest(dsn, unit_id, apply=False, fixtures=None):
             if flags:
                 return {"status": "needs_review", "consistency_flags": flags}
             if not candidates:
-                return {"status": "noop"}
+                return {'status': 'waiting' if change_waits else 'noop',
+                        **({'marker': '반영 대기'} if change_waits else {})}
             if not fixtures:
                 return {"status": "needs_recheck", "receipt_ids": [r["receipt_id"] for _, r, _ in candidates],
                         "consistency_flags": flags, "rewrites": rewrites}
             prepared, deferred = [], []
             for entry, old, fact in candidates:
                 fixture = fixtures.get(old["receipt_id"])
-                if not fixture or not runner.lint(fixture["packet"])["ok"]:
+                if not fixture:
                     raise Recheck(old["receipt_id"], "no fixture or packet lint")
-                current = _target(cur, fact) if fact.get("operation", "add") in ("update", "deprecate") else None
+                # Judge packets bind the registered claim, before server-owned merges.
+                fixture_errors = wc.validate_fixture(fixture, entry['judgement_body']['facts'][old['fact_index']])
+                if fixture_errors:
+                    raise Recheck(old["receipt_id"], 'invalid fixture: ' + ','.join(sorted({e['code'] for e in fixture_errors})))
+                current = _target(cur, fact, unit['host_id']) if fact.get("operation", "add") in ("update", "deprecate") else None
                 if (fact.get("operation") in ("update", "deprecate") and
                     (not current or fixture.get("target_revision_seen") != current["revision"] or
                      fixture["packet"].get("state", {}).get("target_excerpt") != current["text"])):
@@ -1851,7 +2809,7 @@ def digest(dsn, unit_id, apply=False, fixtures=None):
                     # astra parallel review P1: only a unit with no update/deprecate (its rewrites could still change in
                     # the 3-way merge below) -- migration loads are add-only; any other unit keeps the strict history check
                     if not (fact.get("operation", "add") == "add" and "excerpt_mode" in fixture and not rewrites
-                            and _excerpt_now(dsn, unit["host_id"], fact, rewrites, fixture)
+                            and _excerpt_now(dsn, unit['host_id'], {**fact, '_domain': domain}, rewrites, fixture)
                             == fixture["packet"].get("state", {}).get("existing_records_excerpt")):
                         raise Recheck(old["receipt_id"], "canon changed (history)")
                 if fixture.get("subject_generation_seen") != subject_gen:  # missing, or a merge/undo since (astra merge r3 P1-2)
@@ -1897,6 +2855,11 @@ def digest(dsn, unit_id, apply=False, fixtures=None):
                     "conflict": False, "can_ask_now": fact.get("can_ask_now", False), "completion": True}, policies(cur, entry["host_id"]))
                 if old["human_approved"]:
                     verdict = {"rule_id": REVIEW_RULE, "action": "absorb"}
+                if verdict['action'] == 'queue_for_human':
+                    deferred.append((entry, old, {'combined': 'needs_review',
+                                    'review_reasons': ['policy requires confirmation'],
+                                    'policy_rule': verdict['rule_id']}))  # audit: which acceptance rule parked it
+                    continue
                 prepared.append((entry, old, fact, fixture, current, verdict))
             if any(o_fact.get("operation") in ("update", "deprecate")
                    for e, o, _ in deferred for o_fact in [e["judgement_body"]["facts"][o["fact_index"]]]):
@@ -1909,7 +2872,8 @@ def digest(dsn, unit_id, apply=False, fixtures=None):
                 cur.execute("""insert into knowledge.confirmation_queue(entry_id,fact_index,rule_id,reason)
                             values (%s,%s,%s,%s)""", (entry["entry_id"], old["fact_index"], DIGEST_RULE,
                             _json({"worktime": old["combined"], "recheck": decision["combined"],
-                                   "reasons": decision["review_reasons"]})))
+                                   "reasons": decision["review_reasons"],
+                                   **({"policy_rule": decision["policy_rule"]} if decision.get("policy_rule") else {})})))
             moving = {entry["entry_id"] for entry, *_ in prepared}
             for entry in {e["entry_id"]: e for e, _, _ in deferred}.values():
                 if entry["entry_id"] not in moving and entry["state"] != "review_queue":
@@ -1920,20 +2884,22 @@ def digest(dsn, unit_id, apply=False, fixtures=None):
             # the update of that fragment in this same pass made it identical -> two fragments). The texts this pass is
             # about to make canonical are the reference; an identical add is kept as evidence instead of a new fragment.
             import dedup
-            batch = [fact["fact"] for _, _, fact, _, _, verdict in prepared
-                     if verdict["action"] == "absorb" and fact.get("operation") == "update"]
+            batch = {}
+            for _, _, f, _, _, v in prepared:
+                if v['action'] == 'absorb' and f.get('operation') == 'update':
+                    batch.setdefault(f.get('identity_ref',{}).get('subject_id') or f.get('subject'), []).append(f['fact'])
             changing = {str(fact.get("target_ref")) for _, _, fact, _, _, verdict in prepared
                         if verdict["action"] == "absorb" and fact.get("operation") in ("update", "deprecate")}
             for k, (entry, old, fact, fixture, current, verdict) in enumerate(prepared):
                 if verdict["action"] == "absorb" and fact.get("operation", "add") == "add" and not old["human_approved"]:
-                    same = _canon_duplicate(cur, entry["host_id"], fact, changing)
+                    same = _canon_duplicate(cur, entry["host_id"], fact, changing, domain)
                     if same:
                         prepared[k] = (entry, old, fact, fixture, current,
                                        {"rule_id": CANON_DUP_RULE, "action": "retain_as_evidence", "already": same})
-                    elif dedup.find_duplicate(fact["fact"], batch) is not None:
+                    elif dedup.find_duplicate(fact['fact'], batch.get(fact.get('identity_ref',{}).get('subject_id') or fact.get('subject'), [])) is not None:
                         prepared[k] = (entry, old, fact, fixture, current, {"rule_id": BATCH_DUP_RULE, "action": "retain_as_evidence"})
                     else:
-                        batch.append(fact["fact"])
+                        batch.setdefault(fact.get('identity_ref',{}).get('subject_id') or fact.get('subject'), []).append(fact['fact'])
             for entry, old, fact, fixture, current, verdict in prepared:
                 receipt_id = _receipt(cur, entry, old["fact_index"], fact, fixture, "digestion", current)
                 action, operation = verdict["action"], fact.get("operation", "add")
@@ -1948,7 +2914,7 @@ def digest(dsn, unit_id, apply=False, fixtures=None):
                         domain = (fixture.get("domain_routed") or {}).get("domain") or entry["partition_key"]
                         cur.execute("""insert into knowledge.domain_type(host_id, domain, description) values (%s,%s,%s)
                                     on conflict (host_id, domain) do nothing""", (entry["host_id"], domain, fact.get("fact", "")[:300]))
-                        subject_id, fact = _assign_subject(cur, entry["host_id"], fact, fixture)
+                        subject_id, fact = _assign_subject(cur, entry["host_id"], fact, fixture, domain)
                         facts_now = list(entry["judgement_body"]["facts"])
                         facts_now[old["fact_index"]] = fact
                         fragment = store.build_fragment({**entry, "partition_key": domain,
@@ -1975,7 +2941,9 @@ def digest(dsn, unit_id, apply=False, fixtures=None):
                     else:
                         subject_id = None
                         if operation == "update":
-                            subject_id, fact = _assign_subject(cur, entry["host_id"], fact, fixture)
+                            cur.execute('select domain from knowledge.fragment where id=%s', (ref,))
+                            domain = cur.fetchone()[0]
+                            subject_id, fact = _assign_subject(cur, entry["host_id"], fact, fixture, domain)
                         cur.execute("""update knowledge.fragment set revision=revision+1,
                                     text=case when %s='update' then %s else text end,
                                     active=case when %s='deprecate' then false else active end,

@@ -242,10 +242,10 @@ def test_negative_scan_fails_when_the_canon_changes_during_the_judge_call(dsn, h
 def test_recheck_never_takes_the_whole_scan_budget(dsn, tmp_path, monkeypatch):
     import json
     import poller
-    monkeypatch.setattr(poller, "_candidates", lambda dsn: ([], []))
+    monkeypatch.setattr(poller, "_candidates", lambda dsn, *_: ([], []))
     seen = {}
     monkeypatch.setattr(poller.store_pg, "recheck_contradictions",
-                        lambda dsn, j, limit=5: seen.setdefault("limit", limit) and {"rechecked": limit, "failed": limit})
+                        lambda dsn, j, limit=5, **_: seen.setdefault("limit", limit) and {"rechecked": limit, "failed": limit})
     units = [f"u{i}" for i in range(9)]
     monkeypatch.setattr(poller.store_pg, "units_to_scan",
                         lambda dsn, limit=5, after=None, with_key=False: [(u, u) for u in units if after is None or u > after][:limit])

@@ -163,6 +163,106 @@
       }
     },
     {
+      "id": "paid-run-cash-cap-reserve",
+      "title": "Size paid-run cash caps as expected spend plus the largest single-call reservation",
+      "scope": "host-project",
+      "stage": "turn",
+      "level": "default",
+      "appliesTo": [
+        "proposing_paid_live_run_budget",
+        "freezing_runner_cash_cap",
+        "reviewing_runner_fund_cap_check"
+      ],
+      "sourceRecord": ".lazy-harness/ssot/paid-run-cash-caps.md",
+      "capabilityIds": [],
+      "evidence": [
+        {
+          "kind": "user-confirmation",
+          "summary": "Rule placement option 1 on 2026-11-04: promote the cash-cap lesson to an operating rule after the same budget-design error stopped live runs twice."
+        },
+        {
+          "kind": "record",
+          "path": ".lazy-harness/ssot/paid-run-cash-caps.md",
+          "summary": "Cap >= expected spend + largest single-call reservation; multi-question Jev reservation = questions x per-question pessimistic quote (4-question call about 0.046)."
+        },
+        {
+          "kind": "validation-output",
+          "path": ".lazy-harness/ssot/paid-run-cash-caps.md",
+          "summary": "Task352 and Task361 run7/run8 pre-permit stops; run8 attempt-stop evidence 'Task354 run cash cap reached' on a 3-question worktime-actor call."
+        },
+        {
+          "kind": "validation-output",
+          "path": ".lazy-harness/ssot/paid-run-cash-caps.md",
+          "summary": "Task362 run9: step admission cap: judging; ledger step limit 0.324963128 (BASE+REMAIN+.25) was not raised with the runner ceiling 0.35."
+        }
+      ],
+      "promotion": {
+        "requiresConfirmation": true,
+        "allowedTargetLevels": [
+          "discover",
+          "recommend",
+          "default"
+        ]
+      },
+      "rollback": {
+        "criteria": [
+          "The quote formula or per-call question bound changes.",
+          "Runners stop reserving a pessimistic quote before effects."
+        ],
+        "demotionTarget": "recommend"
+      },
+      "updateLoop": {
+        "eventType": "policy-promotion",
+        "canonicalByPacketAlone": false
+      },
+      "explain": {
+        "summary": "Before proposing or freezing a paid run budget, set the cash cap to at least expected spend plus the largest single pre-effect reservation; a multi-question Jev call reserves questions x the per-question quote. Report expected spend and reservation headroom separately. When raising an additional-cash ceiling, raise every ledger step limit to the same approved absolute value and report the headroom between cumulative liability and that limit.",
+        "nonCanonicalViews": [
+          ".lazy-harness/generated/policy-rulebook.md"
+        ]
+      }
+    },
+    {
+      "id": "plain-language-research-reports",
+      "title": "Explain research reports in plain Korean for human review",
+      "scope": "host-project",
+      "stage": "turn",
+      "level": "recommend",
+      "appliesTo": [
+        "research_report_readability",
+        "writing_research_report"
+      ],
+      "sourceRecord": ".lazy-harness/planning/v2-vision-feasibility-research.md",
+      "capabilityIds": [],
+      "evidence": [
+        {
+          "kind": "user-confirmation",
+          "summary": "User explicitly requested that future reports be understandable to people, after asking for explanations of fixture, version and database atomicity passages."
+        }
+      ],
+      "promotion": {
+        "requiresConfirmation": true,
+        "allowedTargetLevels": [
+          "discover",
+          "recommend"
+        ]
+      },
+      "rollback": {
+        "criteria": [
+          "Simplification conceals limitations or misstates evidence."
+        ],
+        "demotionTarget": "discover"
+      },
+      "updateLoop": {
+        "eventType": "policy-promotion",
+        "canonicalByPacketAlone": false
+      },
+      "explain": {
+        "summary": "보고서는 비전문가도 이해할 쉬운 한국어로 작성한다. 무엇을 왜 어떻게 했고 무엇을 확인/미확인했는지 먼저 설명한다. 전문 용어는 처음에 일상어와 구체 사례로 풀고, 성공 수치만 나열하거나 기계적 시험을 실제 모델 효과로 과장하지 않는다. 기술 세부는 별도 구간에 둔다.",
+        "nonCanonicalViews": []
+      }
+    },
+    {
       "id": "primary-canonical-record",
       "title": "Prefer one primary canonical record per logical work unit",
       "scope": "framework-global",

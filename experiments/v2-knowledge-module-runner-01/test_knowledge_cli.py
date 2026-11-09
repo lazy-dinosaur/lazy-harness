@@ -14,7 +14,7 @@ CLI = Path(__file__).with_name("knowledge_cli.py")
 
 def call(dsn, config_path, command, data):
     env = {**os.environ, "LH_KNOWLEDGE_CONFIG": str(config_path), "LH_KNOWLEDGE_DB_URL": dsn}
-    proc = subprocess.run([sys.executable, str(CLI), command], input=json.dumps(data), text=True,
+    proc = subprocess.run([sys.executable, '-c', "import test_session_guard, runpy; runpy.run_path('knowledge_cli.py', run_name='__main__')", command], input=json.dumps(data), text=True,
                           capture_output=True, env=env, check=True)
     assert len(proc.stdout.splitlines()) == 1
     return json.loads(proc.stdout)

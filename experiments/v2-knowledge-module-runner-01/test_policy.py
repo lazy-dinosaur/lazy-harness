@@ -45,7 +45,8 @@ class PolicyTests(unittest.TestCase):
 
     def test_fact_lint_and_fragment_shape(self):
         fact = {'operation': 'add', 'fact': 'exact word', 'kind': 'fact', 'evidence_source': 'code_test',
-                'subject': 'exact word', 'evidence_quote': 'quote', 'keywords': ['word', 'quote']}
+                'subject': 'exact word', 'subject_type': '기능',
+                'subject_description': 'domain의 exact word는 lint 테스트용 합성 기능이다.', 'evidence_quote': 'quote', 'keywords': ['word', 'quote']}
         self.assertTrue(runner.lint_fact(fact)['ok'])
         for change, code in [({'kind': 'bad'}, 'E_KIND'), ({'evidence_source': 'bad'}, 'E_SOURCE'),
                              ({'keywords': ['missing']}, 'E_KEYWORD')]:

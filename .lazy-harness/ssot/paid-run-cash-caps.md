@@ -1,0 +1,72 @@
+# Paid Live-Run Cash Caps
+
+Status: accepted
+Layer: SSOT
+Date: 2026-11-04
+Related SSOT: `.lazy-harness/ssot/project-identity.md`
+Related SSOT: `.lazy-harness/ssot/rule-sources.md`
+Related planning: `.lazy-harness/planning/lazy-harness-v2-direction-purpose.md`
+
+## Rule digest
+
+- Status: active
+- Layer: SSOT
+- Scope: host-project
+- Aliases:
+  - 현금 상한
+  - 유료 실행 예산
+  - paid run cash cap
+  - pessimistic quote reserve
+  - run budget
+- Applies when:
+  - proposing or freezing a cash cap, cumulative ceiling, or per-run budget for a paid live model run (SDK/Jev/embedding) in this repo's experiments
+  - writing or reviewing a runner Broker `fund`/cap check that reserves a quote before an effect
+- Must:
+  - set each run cash cap to at least the expected spend PLUS the largest single-call pre-effect reservation of that run
+  - compute a multi-question Jev call's reservation as questions-per-call x the per-question pessimistic quote (current Jev: 262144 x 0.000000042 x 1.05 = 0.011560551 per question; a 4-question call reserves about 0.046)
+  - state expected spend and the reservation headroom separately when asking the user to approve a budget
+  - record the real admission-stop reason (runner attempt-stop evidence) instead of guessing when a run stops before permit
+  - when raising an additional-cash ceiling, raise every ledger step limit (judging/embedding/generation/maintenance) to the same approved absolute value, and report the headroom between cumulative liability and that absolute limit in the budget proposal
+- Must not:
+  - size a cap from the expected spend alone or from the one-question quote when the run includes multi-question calls
+  - treat a cap-induced pre-permit stop as a pipeline defect or retry it without a new approved budget
+- Record completion:
+  - a changed quote formula, per-call question bound, or new paid lane updates this SSOT and its policy entry
+- Related records:
+  - `.lazy-harness/ssot/project-identity.md`
+  - `.lazy-harness/planning/lazy-harness-v2-direction-purpose.md`
+
+## User-confirmed statement
+
+Rule placement option 1 ("추천대로 해보자 우선", 2026-11-04): promote the cash-cap lesson from a transient planning note to an operating rule, because the same budget-design error stopped live runs twice.
+
+## Evidence
+
+- Task352 (roles10): one-question reserve 0.011560551 + spent 0.008507652 = 0.020068 > cap 0.02 -> pre-permit stop.
+- Task361 run7 and run8 (roles11): the post-registration worktime-actor Jev call bundles 3 questions -> reservation 0.034681653; spent 0.0139 + reserve > cap 0.04 (run7) and 0.0079 + reserve > cap 0.035 (run8). Confirmed by `roles11-run8/attempt-stop-000.json` ("Task354 run cash cap reached"). The Jev transport bounds a call to at most 4 questions (`ingest.Broker.exchange`), so the largest reservation is about 0.046.
+- Expected spend is far smaller than the reservation (run8 actual cash 0.0079); the reservation is headroom, not a spend target.
+- Task362 run9 (roles11, user-confirmed supplement 2026-11-04 "추천대로 해줘 우선은"): `attempt-stop-000.json` "step admission cap: judging"; cumulative liability 0.313505994 + quote 0.011560551 = 0.325066545 > ledger step limit 0.324963128, although the runner fund() ceiling had been raised to 0.35.
+
+## Rule placement
+
+- Task380 (2026-11-07, user "좋아 진행해줘" = option A, approval d58fb53f; run approval 1901977e): absolute additional-cash ceiling raised from about 0.44 to about 0.52 for the V2 stagewise stage-2 run (roles11 `stage2s003`: ceiling .445 + BASE+REMAIN .074963128 = 0.519963128; Broker raises every ledger step limit to that absolute). Run cash cap $0.12 = expected $0.07~0.09 + largest 3-question Jev reservation 0.0347; cumulative 0.394 + 0.12 = 0.514 <= 0.52.
+- Task380c (2026-11-07, roles11 run23 `stage2s003c`): cap $0.06 = estimate $0.025 + one 3-question reservation 0.0347; actual spend reached $0.025684520, so the next 3-question call (0.0256845 + 0.0347 = 0.0604 > 0.06) was refused before effect (uncertain 0, liability 0.440902172). Lesson: the estimate itself is uncertain; a one-reservation margin over a tight estimate stops at the estimate. Rerun run24 (user "좋아 그렇게 진행해줘", approval 70f43c24) keeps cap $0.06 because identical judged requests are answered from the ledger/cache and only the remaining units spend; cumulative 0.441 + 0.06 = 0.501 <= 0.52.
+- Rule: paid-run cash cap >= expected spend + largest single-call reservation (multi-question Jev = questions x per-question quote).
+- Scope: host-project (this repo's paid experiment runners).
+- Primary record: this SSOT; operating-rule entry `paid-run-cash-cap-reserve` in `.lazy-harness/ssot/policies.json`.
+- Why not AGENTS.md: AGENTS.md is the framework behavior entrypoint, not a host cost rule store.
+- Why not local notes: the next session and other runners must apply the same rule.
+- Confirmation: user-confirmed.
+
+## Implementation map
+
+- Status: `partial` (rule recorded; runners apply it by construction, no automatic enforcement)
+- Primary files:
+  - `.lazy-harness/ssot/policies.json` — `paid-run-cash-cap-reserve` operating-rule entry.
+  - `/home/lazydino/dev/lazy-harness.v2-g16/.local/g16-p6-minlive/unit1-local-operator-01/task306-actual-coverage-01/roles11.py` — `BUDGETS` caps, `Broker.fund` (run cash cap check), `Broker.attempt` (attempt-stop evidence).
+  - `/home/lazydino/dev/lazy-harness.v2-g16/.local/g16-p6-minlive/unit1-local-operator-01/operator_control.py#Price.upper` — per-question pessimistic quote.
+  - `/home/lazydino/dev/lazy-harness.v2-g16/.local/g16-p6-minlive/unit1-local-operator-01/task294-ingestion-01/ingest.py#Broker._attempt` — reservation = quote.max_cost, 4-question bound in `exchange`.
+  - `/home/lazydino/dev/lazy-harness.v2-g16/.local/g16-p6-minlive/unit1-local-operator-01/task294-ingestion-01/ingest.py#Broker.__init__` — `b.Ledger(..., {judging,embedding,generation,maintenance: BASE+REMAIN+.25})` = 0.324963128 absolute per-step limit, hard-coded to the Task294 ceiling; a runner fund() ceiling alone does not raise it.
+  - `.../task306-actual-coverage-01/roles11.py#Broker.__init__` — raises every ledger step limit to BASE+REMAIN+plan CEILING (Task364: 0.439963128), never lower.
+- Cross-layer links:
+  - Planning: `.lazy-harness/planning/lazy-harness-v2-direction-purpose.md` (Task352, Task361 run7/run8)

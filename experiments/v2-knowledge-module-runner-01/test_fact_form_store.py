@@ -31,7 +31,7 @@ def test_parse_shapes():
 
 
 def rule_fact(text):
-    return {"operation": "add", "kind": "fact", "subject": "첨부 파일", "fact": text, "reason": "r",
+    return {"operation": "add", "kind": "fact", "subject": "첨부 파일", "subject_type": "데이터", "subject_description": "첨부 파일 데이터의 보관과 노출", "fact": text, "reason": "r",
             "evidence_source": "user_confirmed", "keywords": ["첨부 파일"],
             "evidence_refs": [{"type": "user_utterance", "locator": "test/local", "quote": text}]}
 
@@ -51,7 +51,7 @@ def test_record_stores_form_and_digestion_writes_leaves(dsn, host):
     assert [(r["role"], r["polarity"]) for r in leaves] == [("if", "neg"), ("if", "pos"), ("then", "pos"), ("then", "neg")]
     assert {r["subject_id"] for r in leaves if r["role"] == "then"} == {frag["subject_id"]}  # the fact subject
     names = {r["subject_id"]: r["name"] for r in pg.rows(dsn, "subject") if r["host_id"] == host}
-    assert {names.get(r["subject_id"]) for r in leaves if r["role"] == "if"} == {"보관 위치"}  # the leaf's own head
+    assert {names.get(r["subject_id"]) for r in leaves if r["role"] == "if"} == {None}  # unknown leaf head is not a new dictionary object
 
 
 def test_db_rejects_a_malformed_form(dsn, host):
@@ -88,7 +88,7 @@ def test_contradiction_scan_compares_leaves_under_the_same_condition(dsn, host):
     def contra(state, texts, q):
         asked.append((state["fact"], list(texts)))
         return [{"noul": 0.9 if "30일" in t else 0.1} for t in texts]
-    assert pg.scan_contradictions(dsn, unit, contra) == {"scanned": 1, "contradictions": 1}
+    assert pg.scan_contradictions(dsn, unit, contra) == {"scanned": 1, "contradictions": 1, "evidence_needed": 0}
     assert asked == [("IF 사용자가 고정한다 THEN 첨부 파일은 영구 보관된다", ["첨부 파일은 항상 30일 보관된다"])], asked
     logged = [q for q in pg.rows(dsn, "confirmation_queue") if q["rule_id"] == "canon_contradiction"
               and "영구 보관" in str(q["reason"])]
@@ -99,8 +99,8 @@ def test_contradiction_scan_compares_leaves_under_the_same_condition(dsn, host):
     assert len(items) == 1 and "영구 보관" in items[0]["fact"], items
 
 
-def test_canon_scan_also_compares_vector_neighbours_under_another_subject(dsn, host):
-    """flow3 r3: the same concept under another subject is caught through the vector neighbours."""
+def test_canon_scan_does_not_compare_another_subject_before_merge(dsn, host):
+    """G16: similar text is not object identity; merge must establish sameness first."""
     from test_store_pg import judgement
 
     def absorb(text, subject):
@@ -116,16 +116,16 @@ def test_canon_scan_also_compares_vector_neighbours_under_another_subject(dsn, h
     absorb("도메인 설명은 최대 300자까지 저장된다", "도메인 설명")
     unit = absorb("설명 길이 제한은 최대 1000자다", "설명 길이 제한")
     contra = lambda state, texts, q: [{"noul": 0.9 if "300자" in t else 0.1} for t in texts]
-    assert pg.scan_contradictions(dsn, unit, contra)["contradictions"] == 1
+    assert pg.scan_contradictions(dsn, unit, contra)["contradictions"] == 0
 
 
 def test_cut_subject_is_rejected(dsn, host):
     import knowledge_cli
-    f = {"operation": "add", "kind": "fact", "subject": "도메인", "fact": "도메인 설명 길이는 1000자다", "reason": "r",
+    f = {"operation": "add", "kind": "fact", "subject": "도메인", "subject_type": "데이터", "subject_description": "지식 도메인 메타데이터", "fact": "도메인 설명 길이는 1000자다", "reason": "r",
          "evidence_source": "user_confirmed", "keywords": ["도메인"],
          "evidence_refs": [{"type": "user_utterance", "locator": "t", "quote": "도메인 설명 길이는 1000자다"}]}
     out = knowledge_cli.record(dsn, {"host_id": host, "partition_key": "D", "facts": [f]})
-    assert [e["code"] for e in out["errors"]] == ["E_SUBJECT"], out
+    assert not out.get("errors"), out  # owning object may be broader than the grammatical head
     t2 = "store_pg.py와 digest_driver.py의 자동 생성 설명은 1000자로 잘린다"
     out = knowledge_cli.record(dsn, {"host_id": host, "partition_key": "D", "facts": [{
         **f, "subject": "store_pg.py와", "fact": t2, "keywords": ["store_pg.py"],

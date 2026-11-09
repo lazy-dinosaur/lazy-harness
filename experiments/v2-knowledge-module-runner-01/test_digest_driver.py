@@ -60,9 +60,9 @@ def test_generated_domain_description_limit(dsn, host, monkeypatch, length):
     seen = []
     route = domain_router.route_unit
 
-    def spy(domains, proposed, facts, choose, confirm=None):
+    def spy(domains, proposed, facts, choose, confirm=None, name_area=None):
         seen.append(domains)  # Retain the routing cache to inspect its generated description.
-        return route(domains, proposed, facts, choose, confirm=confirm)
+        return route(domains, proposed, facts, choose, confirm, name_area)
 
     monkeypatch.setattr(domain_router, "route_unit", spy)
     pg.complete(dsn, body["work_unit_id"])
@@ -71,7 +71,7 @@ def test_generated_domain_description_limit(dsn, host, monkeypatch, length):
     )["status"] == "absorbed"
     expected = {"domain": text[:300]}
     assert len(seen) == 1
-    assert seen[0]["domain"]["description"] == text[:300]
+    assert seen[0] == {}  # no existing area to choose from; the new area gets the fact as its description
     with pg.connect(dsn) as conn, conn.cursor() as cur:
         domains = domain_router.load(cur, host)
     assert {name: row["description"] for name, row in domains.items()} == expected
@@ -208,7 +208,7 @@ def test_missing_subject_embeddings_are_filled_later(dsn, host):
     import store_pg as pg_
     import subject_dict
     with pg_.connect(dsn) as conn, conn.cursor() as cur:
-        sid = subject_dict.register(cur, host, "임베딩 누락 주어", allow_embed=False)
+        sid = subject_dict.register(cur, host, "임베딩 누락 주어", allow_embed=False, subject_type='기능', description='합성 테스트 주어다.')
     assert pg_.backfill_subject_embeddings(dsn, host) >= 1
     with pg_.connect(dsn) as conn, conn.cursor() as cur:
         cur.execute("select count(*) from knowledge.subject_embedding where subject_id=%s", (sid,))

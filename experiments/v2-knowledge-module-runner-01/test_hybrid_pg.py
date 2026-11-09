@@ -41,7 +41,9 @@ def test_embedding_lifecycle_scope_and_permissions(dsn):
     assert pg.search(dsn, host, "조각 벡터 확인", mode="hybrid", min_similarity=1.1)[0]["vector_rank"] is None
     with pg.connect(dsn) as conn, conn.cursor() as cur:
         cur.execute("update knowledge.fragment set revision=revision+1 where id=%s", (ident,))
-    vector_only = pg.search(dsn, host, "의미상 관련 없는 질문", mode="hybrid")
+    # variant="plain": default ctx-v2 search refreshes vectors first (store_pg.search backfill), which would hide
+    # the revision gate this line checks.
+    vector_only = pg.search(dsn, host, "의미상 관련 없는 질문", mode="hybrid", variant="plain")
     assert all(row["id"] != ident or row["vector_rank"] is None for row in vector_only)
     assert pg.backfill_embeddings(dsn, host) == 1
     assert pg.backfill_embeddings(dsn, host) == 0
@@ -53,7 +55,7 @@ def test_embedding_lifecycle_scope_and_permissions(dsn):
     assert pg.digest(dsn, update["work_unit_id"], True, {receipt: response})["status"] == "absorbed"
     assert pg.embed_unit(dsn, update["work_unit_id"]) == 1
     with pg.connect(dsn) as conn, conn.cursor() as cur:
-        cur.execute("select f.revision,e.revision from knowledge.fragment f join knowledge.fragment_embedding e on f.id=e.fragment_id where f.id=%s", (ident,))
+        cur.execute("select f.revision,e.revision from knowledge.fragment f join knowledge.fragment_embedding e on f.id=e.fragment_id where f.id=%s and e.embed_variant='plain'", (ident,))  # embed_unit writes plain; search also keeps ctx-v2 rows
         assert cur.fetchone() == (3, 3)
     foreign = insert_fragment(dsn, other, "foreign", "수정된 조각 벡터", [], "local")
     assert pg.backfill_embeddings(dsn, other) == 1
@@ -72,6 +74,31 @@ def test_embedding_lifecycle_scope_and_permissions(dsn):
     print("lifecycle add/update/stale/backfill/deprecate/cross/anon/group=pass")
 
 
+def test_rrf_exact_tie_prefers_vector_similarity_not_uuid(dsn):
+    """Two candidates that swap vector/text ranks tie exactly in RRF; the closer vector wins, not the UUID."""
+    host = _host(dsn)
+    near_id, far_id = "f" + str(uuid4())[1:], "0" + str(uuid4())[1:]  # UUID order favours far_id
+    with pg.connect(dsn) as conn, conn.cursor() as cur:
+        for ident, alias, text in ((near_id, "tie-near", "타이브레이크"), (far_id, "tie-far", "타이브레이크 검사 문장")):
+            cur.execute("""insert into knowledge.fragment(id,host_id,alias,domain,seq,text,keywords,kind,active,source)
+                        values (%s,%s,%s,'search',(select coalesce(max(seq),0)+1 from knowledge.fragment where host_id=%s and domain='search'),
+                        %s,'{}','decision',true,%s::jsonb)""",
+                        (ident, host, alias, host, text,
+                         json.dumps({"evidence_refs": [{"type": "user_utterance", "locator": "local/test", "quote": text}]})))
+        for ident, vector in ((near_id, [1.0, 0.1, 0.0]), (far_id, [1.0, 0.5, 0.0])):
+            cur.execute("select revision from knowledge.fragment where id=%s", (ident,))
+            pg._upsert_embedding(cur, ident, cur.fetchone()[0], vector)
+        cur.execute("select id::text,score,vector_rank,text_rank from knowledge.search_hybrid(%s,%s,%s::extensions.vector,%s)",
+                    (host, "타이브레이크 검사 문장", pg._vector([1.0, 0.0, 0.0]), embed.MODEL_ID))
+        rows = cur.fetchall()
+    ranks = {row[0]: row[1:] for row in rows}
+    assert ranks[near_id][1:] == (1, 2) and ranks[far_id][1:] == (2, 1)  # swapped places
+    assert ranks[near_id][0] == ranks[far_id][0]  # exact RRF tie
+    assert [row[0] for row in rows[:2]] == [near_id, far_id]  # closer vector first despite larger UUID
+
+
+@pytest.mark.skipif(not (HERE / "first-load-01/judgement.json").exists(),
+                    reason="local first-load-01 fixture data is not in the repository")
 def test_three_real_fragments_seven_queries(dsn):
     host = _host(dsn)
     facts = json.loads((HERE / "first-load-01/judgement.json").read_text())["facts"]

@@ -1,9 +1,9 @@
 """Fragment storage standard v1 gate (revised 2026-09-25 after write-01):
-form-only issues are repaired (subject, keywords) or warned (evidence count); meaning/trust codes still block."""
+form-only keywords are repaired; subject identity is never inferred or warned (evidence count); meaning/trust codes still block."""
 import runner
 
 BASE = {"operation": "add", "fact": "지식 모듈의 소화자는 완료 신호 뒤에만 흡수한다.", "kind": "fact",
-        "subject": "지식 모듈의 소화자", "evidence_source": "official_doc", "evidence_quote": "q", "keywords": [],
+        "subject": "지식 모듈의 소화자", "subject_type": "작업 흐름", "subject_description": "완료된 기록의 소화 작업 흐름", "evidence_source": "official_doc", "evidence_quote": "q", "keywords": [],
         "evidence_refs": [{"type": "official_doc", "locator": "spec#5", "quote": "q"}]}
 
 
@@ -19,11 +19,11 @@ def test_ok():
     assert codes() == set()
 
 
-def test_subject_still_required_by_lint_but_repaired_by_normalize():
+def test_subject_required_and_never_inferred_by_normalize():
     assert "E_SUBJECT" in codes(subject="")
     fixed, repairs = runner.normalize_fact({**BASE, "subject": "소화자 동작 방식"})
-    assert fixed["subject"] in fixed["fact"] and repairs and repairs[0]["field"] == "subject"
-    assert runner.lint_fact(fixed)["ok"]
+    assert fixed["subject"] == "소화자 동작 방식" and not any(r["field"] == "subject" for r in repairs)
+    assert "E_SUBJECT" in {e["code"] for e in runner.lint_fact(fixed)["errors"]}
     assert fixed["fact"] == BASE["fact"]  # meaning untouched
 
 

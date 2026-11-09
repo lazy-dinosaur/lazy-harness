@@ -125,9 +125,10 @@ def test_recheck_gives_no_hint_when_the_values_now_agree(dsn, host):
     assert _kinds(dsn, host) == []
 
 
-def test_a_warned_leaf_is_compared_across_subjects(dsn, host):
-    """astra warn review: '편집 창은 닫히지 않고 입력은 비워진다' (kept with a W_FORM warning) must still be compared with
-    a fact about '입력', not only with facts of its own subject."""
+def test_a_warned_leaf_is_not_compared_across_subjects(dsn, host):
+    """G16 (schema-delta: canon dedup/contradiction are (domain,subject) scoped; store_pg._leaf_pairs 'never cross
+    object identity'): a warned leaf about '입력' kept under '범위 설명' is NOT compared with another subject's fact
+    (it replaced the older astra-warn-review cross-subject comparison)."""
     import digest_driver
     from test_store_pg import fixture, judgement
 
@@ -147,9 +148,9 @@ def test_a_warned_leaf_is_compared_across_subjects(dsn, host):
         seen.extend(texts)
         pair = state["fact"] + " | " + " ".join(texts)
         return [{"noul": 0.9 if ("비워지지" in t) != ("비워지지" in state["fact"]) else 0.0} for t in texts]
-    assert pg.scan_contradictions(dsn, unit, judge)["contradictions"] == 1, seen
-    # reverse order (astra warn review r2): the warned leaf is already canon, the plain fact comes later
+    assert pg.scan_contradictions(dsn, unit, judge)["contradictions"] == 0 and seen == [], seen
+    # reverse order: the warned leaf is already canon, the plain fact about another subject comes later
     absorb("알림 창은 닫히지 않고 입력 상자는 비워지지 않는다", "알림 창")
     later = absorb("입력 상자는 비워진다", "입력 상자")
     seen.clear()
-    assert pg.scan_contradictions(dsn, later, judge)["contradictions"] >= 1, seen
+    assert pg.scan_contradictions(dsn, later, judge)["contradictions"] == 0 and seen == [], seen

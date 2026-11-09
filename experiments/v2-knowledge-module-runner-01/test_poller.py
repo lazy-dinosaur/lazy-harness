@@ -10,8 +10,10 @@ import store_pg as pg
 from test_store_pg import fixture, host, judgement
 
 
-def staged(dsn, owner, text):
+def staged(dsn, owner, text, partition=None):
     body = judgement(owner, text=text)
+    if partition:
+        body["partition_key"] = partition
     entry = pg.register(dsn, body)
     assert pg.batch(dsn, 1, {entry["entry_id"]: [fixture(text=text)]})[0]["state"] == "provisional"
     pg.complete(dsn, body["work_unit_id"])
@@ -23,7 +25,8 @@ def fragments(dsn, owner):
 
 
 def answer(packet):
-    return {"answers": fixture()["answers"]}
+    answers = fixture()["answers"]
+    return {"answers": {k: answers[k] for k in packet["questions"]}}  # exactly the asked questions
 
 
 def test_backlog_and_oldest_first(dsn, host, tmp_path):
@@ -159,7 +162,7 @@ def test_stuck_scans_do_not_starve_healthy_ones(dsn, tmp_path, monkeypatch):
     hints["scan:" + done] = {"attempts": 1, "next": 0, "stuck": False}
     state.write_text(json.dumps(hints))
     allu = blocked + healthy  # FIFO key order
-    monkeypatch.setattr(poller, "_candidates", lambda dsn: ([], []))
+    monkeypatch.setattr(poller, "_candidates", lambda dsn, *_: ([], []))
     monkeypatch.setattr(poller.store_pg, "units_to_scan",
                         lambda dsn, limit=5, after=None, with_key=False:
                         [(u, u) for u in allu if after is None or u > after][:limit])
@@ -197,7 +200,7 @@ def test_unit_larger_than_the_window_is_checked_then_digested(dsn, tmp_path, mon
 
 def test_a_unit_without_progress_gives_the_budget_back(dsn, tmp_path, monkeypatch):
     """astra stall review P1-1: a large unit that cannot commit (a change waits for a human) must not take every tick."""
-    monkeypatch.setattr(poller, "_candidates", lambda dsn: ([{"work_unit_id": "big", "entries": 60},
+    monkeypatch.setattr(poller, "_candidates", lambda dsn, *_: ([{"work_unit_id": "big", "entries": 60},
                                                             {"work_unit_id": "small", "entries": 2}], []))
     ran = []
 
@@ -205,6 +208,8 @@ def test_a_unit_without_progress_gives_the_budget_back(dsn, tmp_path, monkeypatc
         ran.append(unit)
         return {"status": "noop"} if unit == "big" else {"status": "absorbed"}
     monkeypatch.setattr(poller.digest_driver, "run_digestion", fake)
+    # G16: tick routes each planned unit first (router -> partition actors); fake units have no DB row
+    monkeypatch.setattr("domain_router.route_pending", lambda dsn, unit, *a, **k: [("fake-host", "A")])
     state = tmp_path / "s.json"
     poller.tick(dsn, judge=None, window=50, state=state, now=1000)
     assert ran == ["big", "small"]  # the budget came back, the next unit ran
@@ -249,7 +254,7 @@ def test_large_unit_is_judged_over_passes_and_committed_once(dsn, tmp_path):
 
 def test_partial_without_progress_waits_and_gives_the_budget_back(dsn, tmp_path, monkeypatch):
     """astra big review: a large unit whose saved judgements stop matching (the canon moved) must not hold every tick."""
-    monkeypatch.setattr(poller, "_candidates", lambda dsn: ([{"work_unit_id": "big", "entries": 300},
+    monkeypatch.setattr(poller, "_candidates", lambda dsn, *_: ([{"work_unit_id": "big", "entries": 300},
                                                             {"work_unit_id": "small", "entries": 2}], []))
     ran = []
 
@@ -257,6 +262,8 @@ def test_partial_without_progress_waits_and_gives_the_budget_back(dsn, tmp_path,
         ran.append((unit, k.get("budget")))
         return {"status": "partial", "judged": 5, "remaining": 100} if unit == "big" else {"status": "absorbed"}
     monkeypatch.setattr(poller.digest_driver, "run_digestion", fake)
+    # G16: tick routes each planned unit first (router -> partition actors); fake units have no DB row
+    monkeypatch.setattr("domain_router.route_pending", lambda dsn, unit, *a, **k: [("fake-host", "A")])
     state = tmp_path / "s.json"
     poller.tick(dsn, judge=None, window=50, state=state, now=1000)
     assert ran[0][0] == "big" and ran[0][1] < 40 and ("small", 2) in ran  # half the budget, the small unit still ran
@@ -312,31 +319,23 @@ def test_workers_must_be_positive(dsn, tmp_path):
         poller.tick(dsn, answer, state=tmp_path / "s.json", workers=0)
 
 
-def test_an_add_whose_excerpt_changed_meanwhile_is_judged_again(dsn, host, tmp_path):
-    """astra parallel review P2: both units judged on the same (empty) excerpt at once (barrier); the second commit
-    sees a changed excerpt -> 'canon changed' recheck without counting toward stuck; next tick judges it against the
-    new excerpt and both end digested."""
-    import time
+def test_units_of_different_partitions_are_judged_at_once_and_both_commit(dsn, host, tmp_path):
+    """G16 (replaces astra parallel review P2's same-partition race): one partition is one serial actor, so two adds
+    of one partition never race on the excerpt; units of different partitions are judged at the same time (barrier)
+    and both commit in the same tick without a cross-partition 'canon changed' recheck."""
     staged(dsn, host, "주차 요금은 시간당 1000원이다")
-    staged(dsn, host, "주차 제한은 3시간이다")
+    staged(dsn, host, "주차 제한은 3시간이다", partition="B")
     barrier = threading.Barrier(2, timeout=10)
-    packets = []
 
     def judge(packet):
-        packets.append(packet["state"].get("existing_records_excerpt"))
-        if len(packets) <= 2:
-            barrier.wait()
+        barrier.wait()  # raises if the two partitions were not judged concurrently
         return answer(packet)
     state = tmp_path / "state.json"
     out = poller.tick(dsn, judge, window=20, state=state, workers=2)
-    assert out["skipped"]["failed"] == 0
-    hints = json.loads(state.read_text())
-    unit_hints = [v for k, v in hints.items() if k.startswith("unit:")]
-    assert len(fragments(dsn, host)) == 1 and len(unit_hints) == 1
-    assert unit_hints[0]["attempts"] == 0 and unit_hints[0]["conflicts"] == 1 and not unit_hints[0]["stuck"]
-    poller.tick(dsn, judge, window=20, state=state, workers=2, now=time.time() + 10 ** 6)
+    assert out["skipped"]["failed"] == 0, out
     assert len(fragments(dsn, host)) == 2
-    assert packets[-1] != packets[0]  # judged again against the excerpt that now holds the first fact
+    hints = json.loads(state.read_text())
+    assert not [v for k, v in hints.items() if k.startswith("unit:") and v.get("conflicts")]
 
 
 def test_history_moved_but_same_excerpt_commits_in_the_same_tick(dsn, host, tmp_path, monkeypatch):
@@ -345,7 +344,7 @@ def test_history_moved_but_same_excerpt_commits_in_the_same_tick(dsn, host, tmp_
     import worktime_driver
     monkeypatch.setattr(worktime_driver, "existing_excerpt", lambda *a, **k: "이 host 의 정본에 관련 조각이 없다.")
     staged(dsn, host, "사과 재고는 매일 집계한다")
-    staged(dsn, host, "버스 노선은 주말에 줄인다")
+    staged(dsn, host, "버스 노선은 주말에 줄인다", partition="B")  # G16: concurrency happens across partitions
     barrier = threading.Barrier(2, timeout=10)
 
     def judge(packet):
@@ -416,8 +415,9 @@ def test_conflict_count_survives_a_partial_pass(dsn, tmp_path, monkeypatch):
     import time
     import digest_driver
     unit = {"work_unit_id": "00000000-0000-0000-0000-0000000000aa", "entries": 3}
-    monkeypatch.setattr(poller, "_candidates", lambda d: ([unit], []))
+    monkeypatch.setattr(poller, "_candidates", lambda d, *_: ([unit], []))
     monkeypatch.setattr(poller, "_prune", lambda *a, **k: None)
+    monkeypatch.setattr("domain_router.route_pending", lambda dsn, unit, *a, **k: [("fake-host", "A")])  # G16 router first
     seq = iter([{"status": "needs_recheck", "why": "canon changed (history)"},
                 {"status": "partial", "judged": 1, "remaining": 2},
                 {"status": "needs_recheck", "why": "canon changed (history)"}])

@@ -73,10 +73,10 @@ def test_management_and_backfill(dsn, host):
         assert dr.load(cur, host)["채팅"]["status"] == "retired"
 
 
-def test_route_unit_ambiguous_creates_worker_name():
+def test_route_unit_ambiguous_does_not_create_document_domain():
     doms = D(예약="예약", 채팅="채팅")
-    # ambiguous (best existing .45) -> the worker's own name, not the nearest existing domain
-    assert dr.route_unit(doms, "일정 관리", ["a", "b"], choose_fixed({"d0": .45, "d1": .1, "none": .45})) == ("일정 관리", "new")
+    # Stage 1: only confident none creates; ambiguity stays in the best existing area.
+    assert dr.route_unit(doms, "일정 관리", ["a", "b"], choose_fixed({"d0": .45, "d1": .1, "none": .45})) == ("예약", "ambiguous-existing")
     # confident existing -> join it
     assert dr.route_unit(doms, "reservation", ["a"], choose_fixed({"d0": .8, "d1": .1, "none": .1})) == ("예약", "routed")
     # exact name -> no Jev call
@@ -100,7 +100,7 @@ def test_route_unit_confirms_before_creating():
     assert dr.route_unit(doms, "일정 관리", ["a"], ambiguous, confirm=confirm) == ("예약", "confirmed")
     assert len(asked) == 1 and len(asked[0]) == 2 and asked[0][0].startswith("예약")  # closest first, at most two
     no = lambda text, candidates: [0.2] * len(candidates)
-    assert dr.route_unit(doms, "일정 관리", ["a"], ambiguous, confirm=no) == ("일정 관리", "new")
+    assert dr.route_unit(doms, "일정 관리", ["a"], ambiguous, confirm=no) == ("예약", "ambiguous-existing")
     # a confident route or an exact name never asks
     boom = lambda text, candidates: (_ for _ in ()).throw(AssertionError("must not ask"))
     assert dr.route_unit(doms, "reservation", ["a"], choose_fixed({"d0": .8, "none": .1}), confirm=boom) == ("예약", "routed")

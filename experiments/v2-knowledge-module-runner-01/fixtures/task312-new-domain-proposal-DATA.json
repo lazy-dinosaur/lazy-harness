@@ -1,0 +1,16 @@
+{
+  "label": "Captured Task312 DOMAIN proposal excerpt AS DATA; NOT identity verdict or admission",
+  "source": ".local/g16-p6-minlive/unit1-local-operator-01/task306-actual-coverage-01/task312/future-domain-issued-DATA.json",
+  "review_excerpt": {
+    "choice": "new",
+    "existing_name": null,
+    "proposal": {
+      "name": "활성화",
+      "description": "서비스 활성화 코드와 개발·테스트 우회 코드의 구분 및 우회 코드의 운영 계약 재사용 금지를 담당합니다. 앱 측 직원·기기 설치 코드는 제외합니다.",
+      "source_concept": "# Activation co"
+    },
+    "area_kind": "business",
+    "valid_scope": true
+  },
+  "counterfactual": "Offline only: an empty new-domain subject catalog cannot authorize an old Architecture subject UUID. No genuine live identity verdict was reached."
+}

@@ -209,7 +209,7 @@ def test_a_digestion_judged_before_a_merge_is_rechecked(dsn, host):
     from test_store_pg import fixture, judgement
     qid = _setup(dsn, host)
     body = judgement(host, text="반품API는 우편번호를 다섯 자리로 받는다")
-    body["facts"][0]["subject"] = "반품API"
+    body["facts"][0].update(subject='반품API', subject_type='기능', subject_description='반품API 기능 계약')
     e = pg.register(dsn, body)
     pg.batch(dsn, 1, {e["entry_id"]: [fixture(text=body["facts"][0]["fact"])]}, entry_ids=[e["entry_id"]])
     pg.complete(dsn, body["work_unit_id"])
@@ -278,7 +278,7 @@ def test_a_partial_digestion_judged_before_a_merge_is_judged_again_and_finishes(
     body["facts"].append({**body["facts"][0], "fact": "반품API는 주소를 문자로 받는다",
                           "evidence_refs": [{"type": "user_utterance", "locator": "test/local", "quote": "반품API는 주소를 문자로 받는다"}]})
     for f in body["facts"]:
-        f["subject"] = "반품API"
+        f.update(subject='반품API', subject_type='기능', subject_description='반품API 기능 계약')
     e = pg.register(dsn, body)
     pg.batch(dsn, 1, {e["entry_id"]: [fixture(text=f["fact"]) for f in body["facts"]]}, entry_ids=[e["entry_id"]])
     pg.complete(dsn, body["work_unit_id"])
@@ -300,7 +300,7 @@ def test_a_fixture_without_a_generation_is_rechecked(dsn, host):
     from test_store_pg import fixture, judgement
     _setup(dsn, host)
     body = judgement(host, text="반품API는 우편번호를 두 줄로 받는다")
-    body["facts"][0]["subject"] = "반품API"
+    body["facts"][0].update(subject='반품API', subject_type='기능', subject_description='반품API 기능 계약')
     e = pg.register(dsn, body)
     pg.batch(dsn, 1, {e["entry_id"]: [fixture(text=body["facts"][0]["fact"])]}, entry_ids=[e["entry_id"]])
     pg.complete(dsn, body["work_unit_id"])

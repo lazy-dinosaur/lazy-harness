@@ -1,4 +1,5 @@
 """One isolated PostgreSQL container for the complete local test session."""
+import test_session_guard  # installs before any application/test imports
 import os
 import shutil
 import socket
@@ -16,15 +17,21 @@ import embed  # noqa: E402
 
 
 @pytest.fixture(scope="session", autouse=True)
+def local_provider_guard():
+    test_session_guard.assert_local_provider()
+
+
+@pytest.fixture(scope="session", autouse=True)
 def embed_service():
+    test_session_guard.assert_local_provider()
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     python = embed._MODEL_DIR / "venv/bin/python"
     env = {**os.environ, "LH_EMBED_URL": f"http://127.0.0.1:{port}"}
     os.environ["LH_EMBED_URL"] = env["LH_EMBED_URL"]
-    process = subprocess.Popen([str(python), str(Path(__file__).parent / "embed_server.py"), "--port", str(port)],
-                               env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    process = subprocess.Popen([str(python), "-c", "import test_session_guard; import embed_server; embed_server.serve(" + str(port) + ")"],
+                               env=env, cwd=Path(__file__).parent, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     try:
         for _ in range(120):
             if process.poll() is not None:
@@ -93,7 +100,13 @@ def dsn():
                           SQL.with_name("0011_structure_fill_once.sql"),
                           SQL.with_name("0012_contradiction_resolution.sql"),
                           SQL.with_name("0013_declared_alias.sql"),
-                          SQL.with_name("0014_subject_merge.sql")):
+                          SQL.with_name("0014_subject_merge.sql"), SQL.with_name("0015_source_review_receipt.sql"),
+                          SQL.with_name("0016_source_correction.sql"), SQL.with_name("0017_source_hint_resolution.sql"),
+                          SQL.with_name("0018_source_metadata_repair.sql"),
+                          SQL.with_name("0019_domain_subject.sql"), SQL.with_name("0020_partition_actor.sql"),
+                          SQL.with_name("0021_subject_type.sql"), SQL.with_name("0022_subject_parent.sql"),
+                          SQL.with_name("0023_validation_receipt.sql"),
+                          SQL.with_name("0024_search_hybrid_tie_break.sql")):
             migrated = docker("exec", "-i", NAME, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", "postgres",
                               "-d", "postgres", "-f", "-", input=migration.read_text())
             assert migrated.returncode == 0, migrated.stderr

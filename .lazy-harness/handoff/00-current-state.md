@@ -2,6 +2,15 @@
 
 > 다음 세션이 즉시 이해하고 진행하기 위한 entry point.
 
+## v2 진행 위치 (2026-10-05, 새 세션은 여기부터)
+
+아래 '현재 상태(2026-05)' 는 v1 시절 내용이다. v2 작업은 다음을 읽는다:
+
+- 작업 단계·다음 작업: `planning/v2-knowledge-module-open-gaps.md` 의 '이관 파일럿 mig01' 절(작업 단계 기록 표)
+- 설정·키·DB·설치: `planning/v2-install-runtime-config.md` → 절차 정본 `experiments/v2-knowledge-module-runner-01/INSTALL.md`
+- 설계 결정: `spec/v2-knowledge-module-schema-delta.md`
+- 보조 작업자는 Fabric native agents(`agents.spawn`) — pi-subagents 는 제거됨.
+
 ## 즉시 실행할 것 (다음 세션 시작 시)
 
 1. **framework 개발은 반드시 standalone source repo 에서 시작**:

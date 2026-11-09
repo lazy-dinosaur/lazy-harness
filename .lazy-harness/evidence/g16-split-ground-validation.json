@@ -1,0 +1,21 @@
+{
+  "task": "G16 source grounding Q1/Q2 v4 offline implementation",
+  "primary_record": ".lazy-harness/spec/v2-knowledge-module-schema-delta.md",
+  "acceptance": {
+    "q1_content_and_q2_no_new_names": "implemented; typed fakes only, new paid quality unmeasured",
+    "source_only_strict_identity": "token or direct translation, descriptions/generated quotes excluded",
+    "name_span_assist": "24 spans, 100 chars each, 1200 chars total; typed offender diagnostics",
+    "reintroduction": "source-document-local rejected names; no stale metadata seed; v4 cache binding; pre-DB absorb completion gate",
+    "previous_fixes": "whole document, range/history repair, delta merge, per-fact isolation, assigned area, shorten retry, fake examples, ctx-v2 retained",
+    "reports": "per-record initial/rewrite/final Q1/Q2 counts, offending names, rejected names"
+  },
+  "focused_tests": {"passed":170,"failed":0,"seconds":3.122,"log":"experiments/v2-knowledge-module-runner-01/scale-04/split-ground-tests.log"},
+  "continuation_baseline": {"passed":37,"failed":0,"seconds":0.423},
+  "lazy_check": {"runs":1,"checked":136,"passed":136,"log":"/tmp/g16-split-lazy-check.log"},
+  "mechanical": {"changed_path_diff_check":"pass","graph_index":"same row kg_g16_split_ground_v4","verified_ast_link_symbols":8,"grounding_version":4,"area_contract":8,"provider":"openai","main_command_shell_syntax":"pass; bash -n only"},
+  "direct_probe": {"path":"experiments/v2-knowledge-module-runner-01/scale-04/split-ground-probe.json","temporary_import_records":10,"historical_paid_effects":13943,"database_imported":false,"exact_shorten_receipts":5,"preserved_relevant_files":184,"semantic_quality":"FAKE ONLY; no new Jev/Luna calls"},
+  "cash_estimate": {"additional_q2_and_diagnostic_input_usd_first_pass":[0.006528816,0.013057632],"with_all_rewrite_rechecks_usd":[0.013057632,0.026115264],"excluded":"output, retries, stricter identity/alias checks, absorption, embeddings; Luna/Sol subscription separate"},
+  "standard_validation":"final --plan standard --dry-run only; full lazy test prohibited and not executed",
+  "boundaries": {"new_paid_calls":0,"actual_db_calls":0,"container_calls":0,"background_jobs":0,"forbidden_git_mutations":0,"live_sibling_edits":0,"remote_db_touched":false,"pilot_feature_and_area_state":"not mutated; bounded probe fingerprints unchanged"},
+  "migration_advisory":"record-lint6/legacy graph37 are separate guided user-approved scope; not rewritten"
+}

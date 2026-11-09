@@ -75,6 +75,53 @@ def require(*names):
     return cfg
 
 
+def source_authority(cfg, host_id, *, root_override=None, host_override=None, manifest_override=None):
+    """Resolve one explicit per-host source authority; never infer a root from cwd or siblings.
+
+    CLI root/host values are an atomic override pair. Configured authorities use the V2
+    knowledge.json `source_authorities` namespace and are revalidated at the boundary.
+    """
+    from pathlib import Path
+
+    if bool(root_override) != bool(host_override):
+        raise ConfigError("source root and source host overrides must be supplied together")
+    if root_override:
+        if host_override != host_id:
+            raise ConfigError("source authority host mismatch")
+        root, manifest = root_override, manifest_override
+    else:
+        raw = _file().get("source_authorities", {})
+        binding = raw.get(host_id) if isinstance(raw, dict) else None
+        if not isinstance(binding, dict):
+            return None
+        if binding.get("host_id", host_id) != host_id:
+            raise ConfigError("configured source authority host mismatch")
+        root, manifest = binding.get("root"), binding.get("import_manifest")
+        if manifest_override is not None:
+            raise ConfigError("source manifest override requires explicit root and host overrides")
+    if not isinstance(root, (str, Path)) or not str(root) or not Path(root).is_absolute():
+        raise ConfigError("configured source authority requires an absolute root")
+    try:
+        resolved_root = Path(root).resolve(strict=True)
+    except OSError:
+        raise ConfigError("configured source authority root is unavailable") from None
+    if not resolved_root.is_dir():
+        raise ConfigError("configured source authority root is not a directory")
+    if manifest is not None:
+        if not isinstance(manifest, (str, Path)) or not str(manifest):
+            raise ConfigError("configured source manifest is invalid")
+        manifest_path = Path(manifest)
+        if manifest_path.is_absolute():
+            try:
+                resolved_manifest = manifest_path.resolve(strict=True)
+                resolved_manifest.relative_to(resolved_root)
+            except (OSError, ValueError):
+                raise ConfigError("configured source manifest must be inside its authorized root") from None
+        else:
+            manifest = manifest_path.as_posix()
+    return {"host_id": host_id, "root": str(resolved_root), "import_manifest": manifest}
+
+
 def apply_embed_env(cfg):
     # embed.py reads LH_EMBED_URL; export the resolved value so there is one source.
     if cfg.get("embed_url"):

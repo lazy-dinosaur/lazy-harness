@@ -1,5 +1,7 @@
 See INSTALL.md for the agent install guide (v2 namespace, isolated from v1).
 
+For uncommitted runtime delivery to another PC, use [PORTABLE.md](PORTABLE.md): allowlisted source bundle, exact source-delta manifest, private fresh configuration, and read-only remote readback. A clone alone does not include local changes.
+
 ## 작업 도구
 
 Development only: `pi -e /home/lazydino/dev/lazy-harness.v2/experiments/v2-knowledge-module-runner-01/pi-extension/knowledge.ts`. Do not install globally or alter v1. The extension exposes `knowledge_record` (proposed ledger judgement), `knowledge_complete` (explicit user confirmation signal), and read-only `knowledge_status`. Review and absorption remain with the resident poller. Set `default_host` in knowledge.json (or `LH_KNOWLEDGE_DEFAULT_HOST`) unless passing host_id explicitly. The CLI accepts one stdin JSON object via `python3 knowledge_cli.py record|complete|status` and returns one JSON line; `db_url` is required. `record` requires partition_key and facts; `complete` requires work_unit_id and a verbatim non-question user_quote. No paid judge is called by these tools.
@@ -16,7 +18,10 @@ All programs (poller, worktime/digest drivers, runner collect/call) read **`~/.c
     "base_url": "https://openrouter.ai/api",
     "model": "~typesafe/jev-latest"
   },
-  "embed_url": "http://127.0.0.1:8765"
+  "embed_url": "http://127.0.0.1:8765",
+  "source_authorities": {
+    "<exact-host-id>": { "root": "/absolute/authorized/project/root", "import_manifest": "optional/root-relative/manifest.json" }
+  }
 }
 ```
 
@@ -28,6 +33,8 @@ nvim ~/.config/lazy-harness-v2/knowledge.json
 - Required: `db_url`, `jev.api_key`. Defaults: `jev.base_url` = OpenRouter, `jev.model` = `~typesafe/jev-latest` (OpenRouter latest alias; the `~` is required — `typesafe/jev-latest` returns 400), `embed_url` = local lhv2-embed, `embed.model_dir` = ~/.local/share/lazy-harness-v2/e5-small.
 - Environment variables override the file for development: `LH_KNOWLEDGE_DB_URL`, `TYPESAFE_API_KEY`, `TYPESAFE_BASE_URL`, `LH_JEV_MODEL`, `LH_EMBED_URL`.
 - Missing values stop the program with the missing key names only; secrets are never printed.
+- `source_authorities` is optional and host-keyed. The normal poller reads only the exact configured host binding; root/host/manifest mismatches fail closed. CLI root+host overrides are preserved. There is no framework-root, cwd, or sibling fallback; frozen imports remain labeled `frozen-import`.
+- The source-grounded correction proposal seam reuses the existing configured Pi/Luna read-only agent adapter; the existing separate Jev typed judge verifies any replacement before the protected CAS writer. Full automatic correction/hint orchestration and the bounded pilot remain unverified. No new vendor/model selection is introduced.
 - The actual Jev model and cost returned by OpenRouter are stored on each check receipt.
 - systemd does not read shell (fish/bash) settings; the service relies on this file only. Install: copy `deploy/lhv2-{embed,digester}.service, deploy/lhv2-digester.timer` to `~/.config/systemd/user/`, `systemctl --user daemon-reload && systemctl --user enable --now lhv2-embed.service lhv2-digester.timer` (15 s interval, `Persistent=true` catches up after power-off/suspend).
 

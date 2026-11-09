@@ -98,5 +98,7 @@
 - 실측 근거: `lazy-harness(active root)/.lazy-harness/evidence/jev-offline-replay-02-{plan,result}.json`, `jev-offline-replay-03-{plan,result}.json`, `jev-offline-replay-03-case2-repair-{plan,result}.json`, `jev-offline-replay-04-fanout-{plan,result}.json`, `jev-e2e-05-{packet.draft,plan,result}.json`, `jev-ledger-review-01-{plan,result}.json`
 - 빌드/정규화 스크립트: `lazy-harness(active root)/.lazy-harness/state/jev-replay02-finalize.py`, `jev-replay03-build.py`, `jev-e2e05-finalize.py`
 - 호출 경로: Pi `jev_evaluate` (pi-jev 0.5.0, OpenRouter transport, `TYPESAFE_BASE_URL`)
-- 공식 근거: jevtypesafeai.com/docs, learnjev.com failure-modes·three-primitives, agent 통합 가이드
+- 검증된 공식 1차 근거: https://docs.typesafe.ai/llms.txt (공식 index), /primitives/choice.md, /primitives/noul.md, /concepts/state.md, /confidence.md, /introduction/quickstart.md, /introduction/coding-agents.md, /patterns/fan-out.md.
+- 버전 한정 참고: https://docs.typesafe.ai/model-jaggedness/jev-1.13.md 는 1.13 문서다. 현행1.14에 동일한 실패율/개선/보장을 측정했다고 주장하지 않는다. Choice option probability와 confidence는 구별하고 threshold 수치는 host 결정이다.
+- 이전 인용 정정: jevtypesafeai.com/docs 는 자체 footer에 TypeSafe AI 비제휴·비공인 independent service라고 명시한다. learnjev.com/llms.txt 는 현재 매각 도메인 안내다. 둘 다 공식 근거에서 제외한다. 이 factual source 정정은 draft/needs-review 규약을 운영 정책으로 승격하지 않는다.
 - 관련 primary: `.lazy-harness/planning/v2-vision-feasibility-research.md` (replay 캡슐)

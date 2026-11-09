@@ -1,0 +1,125 @@
+# DDD — V2 explicit knowledge forms
+
+## Rule digest
+- Status: active
+- Layer: DDD
+- Scope: host-project
+- Aliases:
+  - 정의 지식 경로 분리
+  - definition knowledge
+  - source-owned API facts
+- Applies when:
+  - admitting explicit definition knowledge or source-owned API facts through the V2 knowledge module
+  - interpreting explicit typed technical display homonyms, responsibility-versus-association relations, or documentary retrieval triggers versus business conditions
+- Must:
+  - distinguish a definition term from an entity owner even when both share physical identity/fragment tables
+  - preserve entity DDD2 criteria for entity facts and use source-term/meaning admission for explicitly declared definitions
+  - keep user-selected source-owner perspective as DATA, not admission authority, and preserve real original clauses and antecedents
+  - keep area/subject identity and ownership distinct even when an explicit technical host policy permits equal display names
+  - distinguish documentary loading triggers from actual governing conditions without discarding metadata, prohibitions or permissions
+- Must not:
+  - classify raw user text in hooks or treat a process/role as an entity merely to pass entity admission
+  - invent a tool/CLI owner or promote a frozen reference into upstream production truth
+- Related records:
+  - `.lazy-harness/spec/v2-knowledge-module-schema-delta.md`
+  - `.lazy-harness/tests/v2-active-absorption-contracts.md`
+  - `.lazy-harness/planning/v2-g16-tool-enforcement-plan.md`
+
+## Task3101-1-1 user-confirmed names, responsibilities and documentary context
+
+The user's recommended selection explicitly confirms these three contracts (A, B/C, future-only D); ParentMain alone owns Task306 acceptance. This section supersedes only the two display-name equality guards and the previous documentary-trigger interpretation; predecessor Task308 capsules remain historical evidence, not current exceptions.
+
+Under an explicit typed HOST policy a shared-technical/component organizing **area** and an independently SOURCE-validated DDD **entity** may share a display name. Area identity `(host_id, domain)` and subject UUID remain distinct. This does not clone/rearea a persisted subject, transfer ownership, rename/retype/broaden an existing catalog entry, admit a property/operand, or waive DDD2. Legacy business-default equality rejection remains unchanged. Both naming admission and downstream metadata validation must receive the same unit-scoped trusted capability, never a fact/query boolean.
+
+Catalog comparisons concern **same rule responsibility**: actual containment/duplicate ownership is different from uses/reference/topic association. Use of one reusable interaction across patient/reservation/treatment surfaces alone is not overlapping responsibility. Actual responsibility overlap or unknown remains HOLD. Full current catalog/descriptions and SOURCE revision govern; names and relations are model-assessed, never Parent-forced labels. Typed `area_kind` remains honest; technical knowledge is not represented as `business_area=true`.
+
+A concept proof identifies the selected minimal relevant exact SOURCE anchor/span, separately from claim support. A paraphrased proposal is not copied as `source_concept`; the HOST resolves the exact supplied current span. Explicit concept/cohesive scope/minimality remain semantic judgments; arbitrary substrings, unknown/ambiguous/stale-hash spans and whole-document blanket proof do not establish a concept.
+
+For a standard record digest, **Applies when** is retrieval/loading metadata, not automatically a business IF antecedent of **Must/Must not**. Full verbatim metadata stays present. Actual hospital/active/subtype/permission/exception/business-scope conditions and production Must NOT remain governing rules where SOURCE supports them; do not blanket-ignore headings, Rule digest or conditions. The actual old R01 NORMAL41 demanded L19–21 discussion/loading triggers as business antecedents despite preserved L27–28 production prohibition. This confirmed interpretation changes meaning only for genuinely affected inputs with valid current ownership, not every historical negative. Existing kind/forms/Q1/Q2/normativity remain unchanged.
+
+Implementation map: `domain_source_review.py#TECHNICAL_POLICY/#protocol/#review/#consume` and `source_anchor_proof.py#resolve_concept` own current responsibility/concept evidence; `area_name_policy.py#TechnicalNamePolicy/#technical_names/#admit_name/#allowed_fact` narrows both `scale-04/place_write.py#_place_identity_legacy` and `subject_contract.py#hierarchy_errors`; `source_context_policy.py#projection` → `writer_worker.py#build_request`, `normal_source_review.py#build_request/#review` and `source_modality.py#review` preserve documentary versus business meaning. Protection: `test_task3101_contracts_offline.py#Contracts` plus unchanged entity/form/owner fixtures. Existing primary TDD owns actual outcomes and limitations; SDD owns future durability API/config ownership. No independent BDD or operating-rule delta.
+
+## Task308 confirmed organizing areas and provisional SOURCE-owner correction
+
+> Superseded 2026-11-07 by Task377 (below): the opt-in SDK SHARED/TECHNICAL area review that let a single component or shared behavior become an area is withdrawn as inconsistent with `DOMAIN_CRITERION`; broad technical/operational contexts are now admitted by the ordinary DDD criterion instead.
+
+Decision308/recommended1-1 explicitly permits a source-grounded organizing area to be **business**, **shared-technical**, or **component**. Shared UI interaction and API/component/config/runtime invariants can have a durable cohesive source-defined scope without being a business area. This is not domainless knowledge: exact SOURCE evidence, full current-catalog containment/dedup first, bounded non-overlapping scope and no all-purpose catchall remain required. Names/scopes are actual reviewed outputs, not desired Parent-selected labels; existing area IDs/names/descriptions and business-only host default remain unchanged. Do not force general autocomplete across patient/reservation/treatment under a Reservation owner or retype existing settings scope.
+
+`source_owner` on an **uncommitted extraction** is a hypothesis, not immutable truth. One source-only reviewer may correct a wrong owning subject using full original/governing context, prior expression and concrete failure, with no desired owner/gold. It must prove a different exact SOURCE entity/component/data/config or source-defined term under the current form, never a property/operand/generic actor/activity disguised as an entity. Frozen parent/source/span/claim/conditions/polarity/MAY and all child lineage remain unchanged; where the raw parent lost inherited Must NOT, use only its already-audited corrected SOURCE child. No source proof → HOLD. Stable committed canonical/subject ownership MUST NOT transfer. Fresh ordinary downstream owner/domain/kind/form/Q1Q2/NORMAL admission remains required; no Definition escape or lower thresholds. RuleDigest routing conditions are not reinterpreted/stripped in this batch.
+
+Implementation map: `domain_source_review.py#DomainReviewPolicy/#protocol/#review/#consume` → `domain_router.py#ensure_reviewed` → `scale-04/place_write_absorb.py#install` owns typed area scope/provenance; `source_owner_review.py#SourceOwnerReviewPolicy/#review/#apply` → `scale-04/place_write.py#validate_fact` → `knowledge_forms.py#canonical_source` owns uncommitted owner hypothesis DATA and lineage. `test_area_owner_policy_offline.py#AreaOwner` protects these boundaries, with existing `SourceOwner`/`ReviewCache` fixtures. Primary TDD owns actual source outcomes and finite accounting; SDD owns representation/policy separation. This product meaning is not a new framework operating rule, config or production authority.
+
+## User-confirmed normative default precedence (Task303 / decision304)
+
+User explicitly selected the recommended independent SDK categorical WRITE-review contract and **bounded** R12 kind interpretation (plain user selection, not a claimed native-option result). When a normative regulation requires a default and a declarative contract repeats the **same owner, property and value**, the normative requirement governs the interpretation of that clause: preserve it as an explicit `constraint` (the default **must be** 30 minutes), not an assertion that runtime is already 30. Independently observed runtime configuration/descriptive state remains a valid `fact`; `term` definitions are unchanged. This is not a rule making all configuration defaults constraints, nor a keyword hook/framework operating policy.
+
+R12 frozen source `scale-04/v1/spec/frontend/appointment-reservation-sheet-zoom-contract.md`, SHA256 `8a9d79daeea7325e5f42cea115e16ba82fd548fe4af9210976e6d245f1352fe6`, L18 governing default requirement and L34 same default declaration supply the bounded interpretation. The old full-source packet was complete; historical mismatch .68 has no calibrated rationale and is not retroactively explained by omitted context. No accepted baseline or observed production runtime is retagged by this rule.
+
+Implementation map: `source_modality.py#NORMATIVE_DEFAULT_POLICY/#review` → `scale-04/place_write.py#choice_question/#fact_kind`, `writer_worker.py#SYSTEM/#build_request` and `source_correction.py#review_semantic_correction` project the interpretation as source-relative semantics, not permission. `source_write_review.py#review` independently reviews current/proposed kind+text. `test_source_write_review_offline.py#WriteReview` protects descriptive/definition non-retagging and explicit authority separation; primary TDD owns actual live proof. The new interpretation is DDD-owned; no policy-registry or hook classifier change.
+
+## Confirmed terms and boundaries
+
+The user explicitly selected **R05 정의 지식 경로 분리** and **R08 API 소유로 연결**. A **definition** states the meaning of a source-named term; its term may describe an activity or role without making that term a stable entity owner. A **definition identity** follows host/domain/normalized term, not a transient ingestion unit. Shared `subject` storage is a typed physical carrier, not a claim that all knowledge is entity knowledge. Existing `kind=term` is reused; no new database enum/table was needed.
+
+An **entity fact** remains governed by unchanged DDD2; a stable source-named API/component is already permitted. An inclusion clause can be placed under its explicitly selected query/API owner without renaming the included reservation operand into a new entity or assigning ownership to a sheet absent in the source.
+
+A **source-owner binding** names the actual continuous owner expression and antecedent ranges. It supplies source context and fixes the chosen perspective; it does not supply a model verdict, canonical label, generated sentence or permission. Failed owner admission remains held rather than silently switching to an operand. Original clause and antecedent remain separately traceable.
+
+R05's source defines Context retrieval as recovering host/project context before answering, planning or editing. It does not name a CLI as semantic owner. The separate definition route preserves that distinction. Actual ingestion results and unresolved holds belong only to the primary TDD capsule; these terms do not assert whole-Medivance/V2 readiness.
+
+## Task372 user-confirmed placement criterion: named surface vs shared behavior (2026-11-07)
+
+User confirmation: "추천대로 가줘 우선은" (decision 1 = yes) after the S003 run14 misplacement (Appointment header search rule stored in `자동완성`).
+
+- A unit about a specific named screen, component or surface belongs to the business area that owns that surface.
+- A shared-technical area (e.g. `자동완성`) holds only rules that apply across surfaces (shared behavior such as debounce interval or reset-on-term-change for every autocomplete).
+- Which surface a unit is about is decided from the source record's own declared scope and the related v1 records it points to (titles, scopes, aliases); a related record dedicated to that surface means its business area owns the unit. Using a shared behavior does not move a surface-specific rule into the shared area.
+- Related v1 records are HOST-collected DATA for the reviewer, not identity proof and not instructions.
+
+Implementation: opt-in `DomainReviewPolicy.placement_scope` (SHARED/TECHNICAL policies only; prompt suffix `+placement-scope/1`, scope-aware meaning) in `experiments/v2-knowledge-module-runner-01/domain_source_review.py`; HOST provider `source_code_evidence.related_scope` (records the source names, excluding the source itself; Rule digest Scope/Aliases/Applies-when); runner scope `s003place` (`domain_area_policy: technical-scope`, pins `roles11-lines7-pins.json`). Protected by `test_placement_scope_offline.py`.
+
+Open limitation (found offline 2026-11-07): S003's source is `domain/autocomplete.md`; it names only `cancelled-reservation-list-modal.md` and `autocomplete-endpoint.md`, and its own Applies-when lists "Appointment 헤더 이름 검색" as an autocomplete surface. The dedicated `behavior/appointment-header-patient-search.md` is not in the v1 snapshot and is not linked from the source, so this criterion alone cannot reach `예약` for S003-3.
+
+Task373 user correction + choice A (2026-11-07, "v1 이 제대로 동작을 안한것도 있을테니까 코드랑도 같이 봐야겠는데" then "a로 가보자"): v1 documents may be stale or wrong, so placement also uses the implementing code. The domain reviewer receives `code_locations` (HOST read-only, pinned Medivance commit; files the source and related records reference, via `source_code_evidence.code_locations`) and itself judges ownership from paths and the current catalog: code inside a specific screen/feature directory (e.g. `screens/Appointment/...`) indicates that screen's business area; shared components/hooks/utilities indicate a shared-technical area. No fixed directory table (choice A over a table or hybrid). When the document-declared scope and the implementing code location disagree, the reviewer holds with `PLACEMENT-CONFLICT:`; HOST maps it to `placement conflict` (`domain_source_review.hold_reason`), the unit is not stored, and the runner appends it to `conflicts.jsonl` for a later question (same rule as Task370). Prompt `+placement-scope/2`; protected by `test_placement_scope_offline.py` (5).
+
+## Task375 user correction: domains emerge by rules, not by hand (2026-11-07)
+
+User correction after the Task374 domain audit: "내가 원하는건 우리가 정해놓은 규칙에 맞게 자연스럽게 생기고 사라지고 합쳐지고 하는거야 우리가 억지로할필예 없어" (and earlier the same turn group: new domains appearing naturally is expected; inclusion/merge and deletion are possible).
+
+- Organizing areas (domains) are a dynamic map: they are created, reused, merged, split and retired by the module's own rules. Parent/user do not hand-place specific domains (e.g. creating 휴가, adding a 공통 UI domain, or freezing a confirmed-only list).
+- The design work is the rule set and the mechanism that applies it, not the resulting list. A wrong domain is evidence of a missing or weak rule, fixed in the rule, not by editing the list.
+- The 2026-10-13 confirmed ten areas are a starting point that the same rules may later change, not a frozen taxonomy.
+- Merge/split/retire belongs to the later organizing (digest) role from the original V2 plan; until it exists, observed domains are reported, not hand-corrected.
+- Withdrawn as structure-forcing: Task374 options "confirmed-only catalog", "forced 휴가 domain", "forced 공통 UI domain". Task372/373 placement criterion remains reconsidered (not confirmed under this correction).
+
+## Task377 user-confirmed domain criterion and carry-over (2026-11-07)
+
+User confirmation: "좋아 그렇게 가도록 하자 진해애줘" to both recommendations (Task376 plan decisions D3/D4).
+
+- D3 domain criterion: a domain is a broad context with its own language and responsibility (a DDD bounded context). It may be a business context or a broad technical/operational context (e.g. architecture, infrastructure, harness), matching the user-confirmed 2026-10-13 list. Screens, modals, components, APIs, tools, files, policy/behavior/part names and document titles are never domains. Implemented in `experiments/v2-knowledge-module-runner-01/scale-04/ddd_criterion.py#DOMAIN_CRITERION/#DOMAIN_QUESTION/#DOMAIN_SAME_QUESTION` and the domain questions in `scale-04/place_write.py` (`choice_question('domain')`, `DOMAIN_MEMBERSHIP_QUESTION`, `DOMAIN_COVERED_QUESTION`, naming task, creation `none` option) and `scale-04/active_worker.py` domain-name prompt. The hash-frozen subject criterion DDD2 is unchanged.
+- D4 carry-over: verification runs start from a named snapshot (state dump: domains, subjects, stored knowledge). Results of a stage the user passes are promoted to the next named snapshot; the next run starts there. Runs never write straight into a shared store and never throw results away without a snapshot. Later production may use one append-only shared store with the organizing role.
+- Withdrawn as inconsistent with the DDD rule: Decision308 opt-in SDK SHARED/TECHNICAL area review (see the Task308 section note) and the Task372/373 placement criterion and code-location placement. Code is kept but off in the baseline (Task376 plan B).
+
+## Task380 user-confirmed domain decided by the owner entity (2026-11-07)
+
+User confirmation: "응 추천대로 가줘" after the stage-2 S003 run (run20) created a new domain `검색` (passed the numeric creation rule; inclusion max .23, none .9) that then attracted 24 units, including CancelledReservationListModal and Appointment header search, while the same Appointment header unit placed before it went to `예약`.
+
+- A unit's domain is the business context its OWNER ENTITY (screen, modal, API, data, business object) belongs to, never the action or feature the unit describes (lookup, sort, input, notification, display, ...). An action/feature noun is not a domain name even when used across many screens.
+- Fixed neutral example (unrelated to test documents): "배송 조회 화면의 정렬 규칙" belongs to 물류; 조회 and 정렬 are not domains.
+- Implemented in `experiments/v2-knowledge-module-runner-01/scale-04/ddd_criterion.py#DOMAIN_CRITERION`, `scale-04/place_write.py` (`choice_question('domain')`, `DOMAIN_MEMBERSHIP_QUESTION`, `DOMAIN_COVERED_QUESTION`: a proposed action-named topic is judged as already covered by the owner entity's existing context) and the `active_worker.py` domain-name prompt. DDD2 hash unchanged.
+
+## Task381 user-confirmed: the service itself is never a domain or subject (2026-11-07)
+
+User direction: "주어 프롬프트에서도 막으면 되지 않나?? 이 단순한걸 당연히 걸러야하는데" then "호스트 정보를 하드코딩으로 하지말고 그냥 서비스의 이름이 되면 안된다는식으로 프롬프트에 잘 들어가면 돼" and "진행햅봐" (approval of the hash update).
+
+- The service/app/product/platform the documents describe (any Korean or English spelling of its name) is the container of all domains and subjects, never a domain or a subject. In "<service>의 <target>" the subject is <target>. External services/tools the service uses (error collection, payment, model API providers, ...) may be subjects.
+- No host name is hard-coded or passed as data; the rule is a generic prompt clause with neutral fixed examples ("ShopNow의 배송 조회 화면" → 배송 조회 화면; "ShopNow가 Stripe로 결제한다" → Stripe is an external subject).
+- Evidence (direct Jev path as calibrate_ddd.py, outside the run ledger, $0.004221168): current DDD2 passed Medivance .60/.62 and 메디밴스 .82; the clause rejects them (.34/.22/.44), keeps Sentry .94 / OpenRouter .91 / Toss Payments .93, and keeps the 56-case calibration at 53/56 and 52/56 (previous fresh 52). Context-free hypothetical services (물류 플랫폼 .54, Bookly .70) remain ambiguous from one sentence. Earlier variants: clause without examples had no effect; host data in the state rejected Medivance (.20) but not 메디밴스 (.55).
+- Implemented: `scale-04/ddd_criterion.py#DDD_BODY` (shared by the DDD2 judge and `DDD_FOR_AUTHOR`), `CALIBRATED_SHA256 = b2f3187aa770e2a7b07fdc3d26fde6f00528a109523e328451dd878fa50052fa` (user-approved re-pin; evidence `scale-04/ddd-calibration-task381.json`), `#DOMAIN_CRITERION` (the service is the container, not a domain), extraction rule in `scale-04/active_worker.py#PROMPTS[extract]` and `place_write.py#JUDGE_TASK` (`active-worker-prompt/6`). Protected by `scale-04/test_judge_chunks_offline.py` (frozen hash) and `test_numbered_domain_offline.py`.
+
+## Implementation map
+- `experiments/v2-knowledge-module-runner-01/knowledge_forms.py#declaration/#identity/#source_owner/#canonical_source/#read` — closed form, stable identity, source-owner evidence and logical canonical read.
+- `experiments/v2-knowledge-module-runner-01/scale-04/place_write.py#place_identity/#validate_fact` — form-specific source admission and original clause/antecedent provenance.
+- `experiments/v2-knowledge-module-runner-01/store.py#build_fragment` and `experiments/v2-knowledge-module-runner-01/store_pg.py#search` — real canonical persistence and public retrieval.
+- `experiments/v2-knowledge-module-runner-01/test_knowledge_forms.py#DefinitionForm` and `experiments/v2-knowledge-module-runner-01/test_source_owner_offline.py#SourceOwner` — form separation and source-owner protections.
+- SDD owns typed API/representation details; TDD owns actual outcome/finance/regression evidence; planning §34 owns selected-scope readiness. No production/schema/config ownership changes.

@@ -48,32 +48,41 @@ CHUNK = 20
 MAX_UNITS = 400
 
 
-def make_judge(cfg, http=urlopen):
+def request_answers(cfg, body, http=urlopen, *, max_attempts=2):
+    """One accounted HTTP request path shared by text batches and whole-state questions."""
+    if max_attempts not in (1, 2): raise ValueError('max_attempts must be 1 or 2')
+    data = None
+    for attempt in range(max_attempts):
+        try:
+            req = Request(cfg['jev_base_url'].rstrip('/') + '/v1/systemone', data=json.dumps(body, ensure_ascii=False).encode(),
+                          headers={'Authorization':'Bearer '+cfg['jev_api_key'],'Content-Type':'application/json'},method='POST')
+            with http(req, timeout=120) as resp: data=json.load(resp)
+            if set(data.get('answers',{})) != set(body['questions']): raise ValueError('answer keys mismatch')
+            break
+        except (OSError,ValueError,KeyError,TypeError):
+            data=None
+            if attempt+1<max_attempts: time.sleep(1)
+    if data is None: raise RuntimeError(f'Jev judgement failed after {max_attempts} attempts')
+    return data['answers']
+
+
+def make_judge(cfg, http=urlopen, *, max_attempts=2, text_limit=600):
     """judge(state, texts, question, criteria=None) -> list[answer dict]; noul when criteria is None, else choice."""
+    if max_attempts not in (1, 2):
+        raise ValueError("max_attempts must be 1 or 2")
+    if text_limit is not None and (not isinstance(text_limit, int) or text_limit < 1):
+        raise ValueError("text_limit must be positive or None")
+
     def judge(state, texts, question, criteria=None):
         out = []
         for k in range(0, len(texts), CHUNK):
             chunk = texts[k:k + CHUNK]
             qs = {f"m{j}": {"type": "choice" if criteria else "noul", "instructions": question.format(i=j),
                             "criteria": criteria or {"true": "예", "false": "아니오"}} for j in range(len(chunk))}
-            body = {"model": cfg["jev_model"], "state": {**state, "items": [{"i": j, "text": t[:600]} for j, t in enumerate(chunk)]},
+            body = {"model": cfg["jev_model"], "state": {**state, "items": [{"i": j, "text": t if text_limit is None else t[:text_limit]} for j, t in enumerate(chunk)]},
                     "questions": qs}
-            data = None
-            for _ in (1, 2):
-                try:
-                    req = Request(cfg["jev_base_url"].rstrip("/") + "/v1/systemone", data=json.dumps(body, ensure_ascii=False).encode(),
-                                  headers={"Authorization": "Bearer " + cfg["jev_api_key"], "Content-Type": "application/json"}, method="POST")
-                    with http(req, timeout=120) as resp:
-                        data = json.load(resp)
-                    if set(data.get("answers", {})) != set(qs):
-                        raise ValueError("answer keys mismatch")
-                    break
-                except (OSError, ValueError, KeyError, TypeError):
-                    data = None
-                    time.sleep(1)
-            if data is None:
-                raise RuntimeError("Jev judgement failed after two attempts")
-            out += [data["answers"][f"m{j}"] for j in range(len(chunk))]
+            answers = request_answers(cfg,body,http,max_attempts=max_attempts)
+            out += [answers[f"m{j}"] for j in range(len(chunk))]
         return out
     return judge
 
@@ -111,6 +120,8 @@ def dedupe(missing, encode=None):
     Keeps the assistant's statement over the user's request and the longer text; embedding-free fallback keeps all."""
     if len(missing) < 2:
         return missing
+    from embedding_thresholds import get
+    cutoff = get('capture_dedupe')
     if encode is None:
         import embed
         encode = embed.encode_passages
@@ -121,7 +132,7 @@ def dedupe(missing, encode=None):
     rank = sorted(range(len(missing)), key=lambda i: (missing[i]["from"] != "assistant", -len(missing[i]["text"])))
     kept = []
     for i in rank:
-        if all(sum(a * b for a, b in zip(vectors[i], vectors[j])) < DUP_COSINE for j in kept):
+        if all(sum(a * b for a, b in zip(vectors[i], vectors[j])) < cutoff for j in kept):
             kept.append(i)
     return [missing[i] for i in sorted(kept)]
 

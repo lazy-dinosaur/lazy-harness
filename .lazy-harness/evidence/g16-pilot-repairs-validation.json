@@ -1,0 +1,12 @@
+{
+  "status": "partial-implementation-needs-main-decision",
+  "primary_record": ".lazy-harness/spec/v2-knowledge-module-schema-delta.md",
+  "focused": {"unique_cases":81,"final_failed_cases":0,"initial_cases":90,"initial_failures":2,"followup_cases":4,"cache_cases":3,"seconds_by_batch":[0.906,0.064,0.017]},
+  "lazy_check": {"runs":1,"ok":true,"checked_files":132,"errors":0,"warnings":0,"artifact":"experiments/v2-knowledge-module-runner-01/scale-04/pilot-repairs-lazy-check.json"},
+  "standard": {"mode":"dry-run-only; full regression prohibited", "artifact":"experiments/v2-knowledge-module-runner-01/scale-04/pilot-repairs-standard-plan.json"},
+  "probe": "experiments/v2-knowledge-module-runner-01/scale-04/pilot-repairs-probe.json",
+  "blocker": "All 18 actual R05 facts already contain the leaked AI응대 name, absent in source. The approved source OR fact lexical grounding accepts these facts. Source-only grounding or fact correction requires Main decision; actual rerun not performed.",
+  "paid_calls":0,
+  "database_calls":0,
+  "full_regression_executed":false
+}

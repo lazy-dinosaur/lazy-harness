@@ -13,7 +13,7 @@ from test_store_pg import fixture, host, judgement  # noqa: F401 (fixture)
 
 def _absorb(dsn, host, text, subject, aliases=None):
     body = judgement(host, text=text)
-    body["facts"][0]["subject"] = subject
+    body["facts"][0].update(subject=subject, subject_type='기능', subject_description=subject+' 기능 계약')
     if aliases is not None:
         body["facts"][0]["aliases"] = aliases
     e = pg.register(dsn, body)
@@ -28,10 +28,10 @@ def _frag(dsn, host, text):
 
 
 def test_declared_alias_gives_the_same_subject_and_keeps_the_text(dsn, host):
-    _absorb(dsn, host, "출고API는 정상 접수 응답 코드가 202다", "출고API", aliases=["POST /v3/shipments"])
-    later = _absorb(dsn, host, "POST /v3/shipments는 정상 접수 응답 코드가 200이다", "POST /v3/shipments")
+    _absorb(dsn, host, "출고API는 정상 접수 응답 코드가 202다", "출고API", aliases=["출고접수"])
+    later = _absorb(dsn, host, "출고접수는 정상 접수 응답 코드가 200이다", "출고접수")
     a = _frag(dsn, host, "출고API는 정상 접수 응답 코드가 202다")
-    b = _frag(dsn, host, "POST /v3/shipments는 정상 접수 응답 코드가 200이다")  # text not rewritten
+    b = _frag(dsn, host, "출고접수는 정상 접수 응답 코드가 200이다")  # text not rewritten
     assert a["subject_id"] == b["subject_id"]
     judge = lambda state, texts, q, criteria=None: [{"noul": 0.9 if ("202" in t) != ("202" in state["fact"]) else 0.0} for t in texts]
     assert pg.scan_contradictions(dsn, later, judge)["contradictions"] >= 1  # the plain same-subject scan finds it
@@ -54,9 +54,10 @@ def test_record_validates_aliases(dsn, host):
         body["facts"][0]["subject"] = "검사 API"
         body["facts"][0]["aliases"] = aliases
         return knowledge_cli.record(dsn, {k: v for k, v in body.items() if k != "judgement_id"})
-    for bad in ("x", [""], ["검사 API"], ["a", "A"], [1]):
+    # shape errors are reported by the write contract (E_SCHEMA); alias meaning errors by the alias check (E_ALIASES)
+    for bad, code in (("x", "E_SCHEMA"), ([""], "E_SCHEMA"), ([1], "E_SCHEMA"), (["검사 API"], "E_ALIASES"), (["a", "A"], "E_ALIASES")):
         out = rec(bad)
-        assert out.get("ok") is False and "E_ALIASES" in [e["code"] for e in out["errors"]], (bad, out)
+        assert out.get("ok") is False and code in [e["code"] for e in out["errors"]], (bad, out)
 
 
 def test_declared_alias_keeps_its_source(dsn, host):
@@ -117,12 +118,12 @@ def test_record_time_contradiction_sees_the_alias(dsn, host):
 
 def test_routed_subject_yields_to_a_declared_alias_made_meanwhile(dsn, host):
     """astra alias r2: a routing decided before the commit (name -> C) must not win over 'name' declared an alias of A."""
-    _absorb(dsn, host, "출고API는 응답 코드가 202다", "출고API", aliases=["POST /v3/out"])
+    _absorb(dsn, host, "출고API는 응답 코드가 202다", "출고API", aliases=["출고처리"])
     with pg.connect(dsn) as conn, conn.cursor() as cur:
         a = subject_dict.lookup(cur, host, "출고API")["subject_id"]
-        c = subject_dict.register(cur, host, "다른 대상", allow_embed=False)
-        fact = {"fact": "POST /v3/out는 응답 코드가 200이다", "subject": "POST /v3/out"}
-        sid, out = pg._assign_subject(cur, host, fact, {"subject_routed": {"subject_id": c, "name": "다른 대상"}})
+        c = subject_dict.register(cur, host, "다른 대상", allow_embed=False, subject_type='기능', description='합성 테스트 주어다.')
+        fact = {"fact": "출고처리는 응답 코드가 200이다", "subject": "출고처리"}
+        sid, out = pg._assign_subject(cur, host, fact, {"subject_routed": {"subject_id": c, "name": "다른 대상"}}, "domain")
         assert sid == a and out["fact"] == fact["fact"]  # the dictionary wins; the text is not rewritten to C
 
 
@@ -133,7 +134,7 @@ def test_spelling_and_tail_variant_share_one_subject_under_concurrency(dsn, host
 
     def reg(name):
         with pg.connect(dsn) as conn, conn.cursor() as cur:
-            out[name] = subject_dict.register(cur, host, name, allow_embed=False)
+            out[name] = subject_dict.register(cur, host, name, allow_embed=False, subject_type='기능', description='합성 테스트 주어다.')
     ts = [threading.Thread(target=reg, args=(n,)) for n in ("동시 대상", "동시 대상 화면")]
     [t.start() for t in ts]; [t.join() for t in ts]
     with pg.connect(dsn) as conn, conn.cursor() as cur:
@@ -144,8 +145,8 @@ def test_spelling_and_tail_variant_share_one_subject_under_concurrency(dsn, host
 
 def test_the_judge_is_told_the_names_of_one_subject(dsn, host):
     """real01: 'printer.ts' vs 'src/main/ipc/printer.ts' were one subject but judged as different things (0.14)."""
-    _absorb(dsn, host, "printer.ts는 여백 상수를 0으로 유지한다", "printer.ts", aliases=["src/main/ipc/printer.ts"])
-    later = _absorb(dsn, host, "src/main/ipc/printer.ts는 여백 상수를 5로 사용한다", "src/main/ipc/printer.ts")
+    _absorb(dsn, host, "printer.ts는 여백 상수를 0으로 유지한다", "printer.ts", aliases=["인쇄 모듈"])
+    later = _absorb(dsn, host, "인쇄 모듈은 여백 상수를 5로 사용한다", "인쇄 모듈")
     seen = []
 
     def judge(state, texts, q, criteria=None):
@@ -153,14 +154,14 @@ def test_the_judge_is_told_the_names_of_one_subject(dsn, host):
         return [{"noul": 0.0} for _ in texts]
     pg.scan_contradictions(dsn, later, judge)
     names = [s.get("same_subject_names") for s, _ in seen if s.get("same_subject_names")]
-    assert names and "printer.ts" in names[0] and subject_dict.norm("src/main/ipc/printer.ts") in names[0]
+    assert names and "printer.ts" in names[0] and subject_dict.norm("인쇄 모듈") in names[0]
     assert all("same_subject_names" in q for s, q in seen if s.get("same_subject_names"))
 
 
 def test_the_recheck_keeps_the_alias_context(dsn, host):
     """astra names review P1: a contradiction found with the names must not be resolved by a recheck without them."""
-    _absorb(dsn, host, "printer.ts는 여백 상수를 0으로 유지한다", "printer.ts", aliases=["src/main/ipc/printer.ts"])
-    later = _absorb(dsn, host, "src/main/ipc/printer.ts는 여백 상수를 5로 사용한다", "src/main/ipc/printer.ts")
+    _absorb(dsn, host, "printer.ts는 여백 상수를 0으로 유지한다", "printer.ts", aliases=["인쇄 모듈"])
+    later = _absorb(dsn, host, "인쇄 모듈은 여백 상수를 5로 사용한다", "인쇄 모듈")
     # a judge that sees a contradiction only when told the names are one thing
     judge = lambda state, texts, q, criteria=None: [{"noul": 0.9 if state.get("same_subject_names") else 0.1} for _ in texts]
     assert pg.scan_contradictions(dsn, later, judge)["contradictions"] >= 1

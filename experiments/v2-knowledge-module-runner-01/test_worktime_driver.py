@@ -11,14 +11,12 @@ from test_store_pg import fixture, host, judgement
 
 
 def test_packet_matches_prep_literal():
-    tree = ast.parse((Path(__file__).parent / "first-load-01/prep.py").read_text())
-    original = next(ast.literal_eval(node.value) for node in tree.body
-                    if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "TEMPLATE"
-                                                           for t in node.targets))
+    # Current canonical authority is migration-seeded templates, not removed first-load artifacts.
+    original = work.templates.record_need()
     fact = {"reason": "synthetic", "fact": "new", "evidence_quote": "new"}
     packet = work.build_packet(fact, "old")
     assert packet == {"template_id": "record-need", "template_version": "v0.2.2",
-                      "questions": original, "state": {"narrative": "synthetic", "candidate_fact": "new",
+                      "questions": original, "state": {"narrative": "원문 근거와 함께 추가 후보가 제출된 상태다.", "candidate_fact": "new",
                                                     "evidence_quote": "new", "existing_records_excerpt": "old"}}
     dep = work.build_packet({**fact, "operation": "deprecate"}, "old")  # G2: deprecate has its own wire template
     assert dep["template_id"] == "intent-deprecate" and dep["state"]["deprecate_reason"] == "new" and "candidate_fact" not in dep["state"]

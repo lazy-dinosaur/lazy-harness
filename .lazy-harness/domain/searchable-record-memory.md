@@ -47,6 +47,12 @@ Related SSOT: `.lazy-harness/ssot/cli-tool-boundary.md`
 | Deterministic cache | A rebuildable cache derived from already-authored records/source/graph data. | Canonical memory or proof of read evidence. |
 | Instruction-scoped evidence | Root-bound map/read evidence collected after the latest user-instruction boundary. A non-extension mid-turn steer starts a new evidence epoch for later actions. | A user-text classifier, command allowlist, or claim that the earlier evidence became false. |
 
+## Frozen host source-reference semantics
+
+For the approved V2 Med consumer, `source_reference` denotes normalized source prose/sections; `source_structured` denotes preserved source-authored structured parents or opaque legacy records, not generated claims. Neither implies recovered lost model output, independent Jev support, verified authorship, current validity or business truth. `reviewStatus` reports that origin/review state separately from candidate confidence. Source-authored statuses (including historical `confirmed` or `active`) are retained as claimed metadata and quotes; `currentTruth=unverified` and `truthPromotion=none` remain explicit. Historical/conflicting knowledge is not meaningless or automatically discarded. A retrieval continuation is a storage/vector unit, not an additional independent fact; exact conflict occurrences may share a source parent without erasing their history.
+
+Implementation map: `experiments/v2-knowledge-module-runner-01/current_v1_host_knowledge.py#source_units` and `#preview` preserve these distinctions; `worker_tools.py#_attach_domain` / `#_render` expose them through normal public search. Protection: `test_current_v1_host_knowledge.py#HostKnowledgeTests`. Contract/source authority: `.lazy-harness/spec/platform/current-v1-candidate-ingestion.md`, `.lazy-harness/ssot/v2-knowledge-module-source-authority.md`.
+
 ## Domain invariants
 
 1. Canonical memory lives in records and source/test evidence, not generated caches.

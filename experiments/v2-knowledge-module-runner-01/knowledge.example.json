@@ -1,0 +1,10 @@
+{
+  "db_url": "<EXISTING_REMOTE_DB_URL>",
+  "default_host": "<EXACT_REGISTERED_CORPUS_HOST>",
+  "jev": {
+    "api_key": "<EXISTING_PROVIDER_KEY>",
+    "base_url": "https://openrouter.ai/api",
+    "model": "~typesafe/jev-latest"
+  },
+  "embed": {"provider": "openrouter"}
+}

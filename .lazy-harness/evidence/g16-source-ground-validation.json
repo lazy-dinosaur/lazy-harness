@@ -1,0 +1,14 @@
+{
+  "scope": "G16 source grounding and derived view",
+  "offline_only": true,
+  "new_fake_cases": {"passed": 13},
+  "invalid_citation_followup": {"passed": 1, "seconds": 0.016},
+  "adjacent_initial": {"executions": 131, "passed": 129, "failed": 2, "seconds": 1.636},
+  "followup": {"executions": 14, "passed": 14, "seconds": 0.089, "includes": "12 new cases and both repaired adjacent failures"},
+  "logs": ["/tmp/g16-source-ground-tests.log", "/tmp/g16-ground-adjacent.log", "/tmp/g16-ground-followup.log"],
+  "probe": "experiments/v2-knowledge-module-runner-01/scale-04/source-ground-probe.json",
+  "paid_calls": 0,
+  "database_calls": 0,
+  "full_regression": "not run: user explicitly forbids full lazy test",
+  "final_validation": {"lazy_check": {"runs": 1, "ok": true, "checkedFiles": 136, "errors": 0, "warnings": 0, "artifact": "/tmp/g16-ground-lazy-check.json"}, "standard": {"mode": "dry-run", "artifact": "/tmp/g16-ground-standard.json", "full_regression_executed": false}}
+}

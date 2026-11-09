@@ -179,14 +179,19 @@ class ModuleTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.c1 = runner.load(FIXTURES / "c1-offline-responses.json")
-        store.write(self.root / "fragments" / "target.json", {"revision": 1, "active": True, "text": "old"})
+        store.write(self.root / "fragments" / "target.json", {"revision": 1, "active": True, "text": "old",
+                    "host_id": "synthetic-host"})  # store._target ignores fragments of another host
 
     def register(self, operation="update", target="target", unit="unit", fact="new"):
+        fact_body = {"operation": operation, "fact": fact, "subject": fact,
+                     "subject_type": "기능", "subject_description": "worker의 합성 주어는 파일 저장소 테스트용 합성 기능이다.",
+                     "reason": "synthetic reason", "evidence_refs": ["synthetic quote"]}
+        if target is not None:  # write_contract: target_ref, when present, must be a string
+            fact_body["target_ref"] = target
         return store.register(self.root, {"judgement_id": f"j{len(store.rows(self.root, 'ledger_entry'))}",
             "version": 1, "work_unit_id": unit, "host_id": "synthetic-host", "partition_key": "worker",
             "disposition_candidate": "required", "evidence_refs": ["synthetic quote"],
-            "facts": [{"operation": operation, "target_ref": target, "fact": fact, "subject": fact,
-                       "reason": "synthetic reason", "evidence_refs": ["synthetic quote"]}]})
+            "facts": [fact_body]})
 
     def fixture(self, operation, case="U1"):
         questions = {key: {"type": value["type"], "instructions": "Select a literal value",
@@ -338,7 +343,8 @@ class ModuleTests(unittest.TestCase):
         import store as module
         facts = entry["judgement_body"]["facts"]
         facts[0]["group"] = "group"
-        facts.append({"fact": "another fact", "subject": "another fact"})
+        facts.append({"fact": "another fact", "subject": "another fact", "subject_type": "기능",
+                      "subject_description": "worker의 합성 주어는 파일 저장소 테스트용 합성 기능이다."})
         first = module.build_fragment(entry, 0, [], [], module.now(), 1)
         second = module.build_fragment(entry, 1, [], [], module.now(), 2)
         self.assertEqual(entry["judgement_id"] + ":group", first["group_id"])

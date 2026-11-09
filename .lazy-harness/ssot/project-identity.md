@@ -25,6 +25,7 @@ Date: 2026-05-14
   - interpret ambiguous evidence as lazy-harness agent/runtime behavior, not an unrelated product UI bug, unless redirected
   - classify Medivance dogfood findings (framework-general vs host-specific vs needs cross-host vs no action) before generalizing
 - Must not:
+  - edit downstream host (Medivance) source records or code from the V2 knowledge pipeline; SOURCE ambiguity stays a correct HOLD and is handed to the host owner
   - apply downstream Medivance commit/release-note or hospital-user-facing conventions to commits here
   - commit manual downstream host registry edits, or push/release/delete worktrees, without explicit confirmation
 - Record completion:
@@ -77,6 +78,34 @@ Lazy-harness uses this split:
 - Runtime-local transport and personal workflow overlays are non-canonical; shared rules belong in `.lazy-harness` records.
 
 Project-specific rules should normally be records, not hardcoded into the shared grammar, unless they are generic enough to apply to every lazy-harness install.
+
+## 2026-11-04 V2 knowledge pipeline: downstream SOURCE ownership and ambiguity HOLD
+
+Status: accepted
+Confirmation: user-confirmed (Rule placement option 1, "우선 추천대로 해보자")
+
+Operational rule:
+
+- The V2 knowledge pipeline (`lazy-harness.v2-g16` experiments) only READS downstream host material (Medivance records under `scale-04/v1/**`, `/home/lazydino/dev/medivance` code). It never edits those records or that code.
+- When SOURCE text is ambiguous (e.g. permission vs obligation, or which branch a cap governs), a HOLD is the correct outcome. The pipeline must not force admission by reinterpreting, relabelling, or silently repairing the source.
+- Code may be read (read-only, path from lazy-harness records) to establish what the host actually implements; that evidence is recorded in lazy-harness planning/records, and any clarification or defect fix belongs to the host owner.
+- Reason: Medivance is a downstream host that owns its domain records and implementation; editing it from this repo would mix ownership and hide genuine source ambiguity.
+
+Case evidence (2026-11-04): Medivance `domain/annual-leave-deduction-policy.md` (S002) L26 says the missing-hireDate fallback "may" apply while L48 says it is "use[d]", and the 11-month cap sentence placement is ambiguous; `src/main/utils/annualLeave.ts#getAccruedMonthsSinceBaseline` applies no cap to the fallback, which may conflict with Labor Standards Act Art. 60(2). The NORMAL reviewer held the child twice with flipping reasons; HOLD kept; nothing in Medivance edited. Planning: `.lazy-harness/planning/lazy-harness-v2-direction-purpose.md` Task360.
+
+Rule placement:
+
+- Rule: V2 pipeline does not edit downstream host SOURCE; ambiguous SOURCE -> HOLD + host-owner hand-off.
+- Scope: host-project (ownership boundary).
+- Primary record: this SSOT.
+- Why not AGENTS.md: AGENTS.md is the framework behavior entrypoint, not a host ownership store.
+- Why not local notes: team/next-session must follow this boundary.
+- Confirmation: user-confirmed.
+- Companion decision (same gate, option 1): the paid-run cash-cap lesson first stayed transient-plan (Task352); SUPERSEDED 2026-11-04 by user-confirmed promotion after a second occurrence -> `.lazy-harness/ssot/paid-run-cash-caps.md` + policy `paid-run-cash-cap-reserve`.
+
+User correction 2026-11-04 (V2 truth checks): "내용의 진위를 제대로 판별을 못하겠어서그래?? ... 실제 앱 코드랑 앱에 있는 v1 지식을 참고하면 되잖아". When a V2 pipeline question is about host truth (which area/subject a concept belongs to, whether a source claim is current), the agent first reads the host's own evidence read-only - the Medivance app code (`/home/lazydino/dev/medivance`) and its v1 `.lazy-harness` records - and derives the answer from that evidence; it asks the user only when code and records conflict or are silent. It still never edits Medivance. Reason: the host already encodes its ontology in code layout and v1 records; asking the user for what the host evidence answers wastes their time.
+
+Rule placement (V2 truth checks): Rule = consult host code + v1 records before asking; Scope = host-project; Primary record = this SSOT; Why not AGENTS.md = host-specific evidence sources; Why not local notes = next sessions must follow it; Confirmation = user-corrected.
 
 ## Implementation map
 

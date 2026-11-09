@@ -8,7 +8,7 @@ This file explains typed behavior policies for humans/LLMs. Do not edit it as so
 
 ## Summary
 
-- Policy count: 8
+- Policy count: 10
 - Canonical source: `.lazy-harness/ssot/policies.json`
 - Generated/explain view only: yes
 
@@ -17,6 +17,8 @@ This file explains typed behavior policies for humans/LLMs. Do not edit it as so
 | `bounded-validation-orchestration` | recommend | turn | advisory-only | Do not validate after each micro-edit. Batch a coherent mutation set, run lazy check at a deliberate checkpoint, run focused or affected validation once per changed-behavior batch when needed, then run one lazy validate --plan standard after the final mutation. Direct lazy test remains explicit fresh full regression or commit/push/release only. |
 | `code-organization-profile` | recommend | edit | advisory-only | Review only new or modified source for local coherence, narrowing ownership, lifecycle clarity, and duplicate authority. Do not infer system architecture, split by line count, or rewrite untouched code. |
 | `framework-co-change-completeness` | discover | turn | advisory-only | Before closing a framework change, enumerate referencing skills/prompts/extension/help/parser surfaces (grep the changed command/flag/contract name under packages/ and bin/) and update them in the same change. |
+| `paid-run-cash-cap-reserve` | default | turn | advisory-only | Before proposing or freezing a paid run budget, set the cash cap to at least expected spend plus the largest single pre-effect reservation; a multi-question Jev call reserves questions x the per-question quote. Report expected spend and reservation headroom separately. When raising an additional-cash ceiling, raise every ledger step limit to the same approved absolute value and report the headroom between cumulative liability and that limit. |
+| `plain-language-research-reports` | recommend | turn | advisory-only | 보고서는 비전문가도 이해할 쉬운 한국어로 작성한다. 무엇을 왜 어떻게 했고 무엇을 확인/미확인했는지 먼저 설명한다. 전문 용어는 처음에 일상어와 구체 사례로 풀고, 성공 수치만 나열하거나 기계적 시험을 실제 모델 효과로 과장하지 않는다. 기술 세부는 별도 구간에 둔다. |
 | `primary-canonical-record` | recommend | turn | advisory-only | Choose one primary canonical narrative record by default. Promote another layer only for an independent semantic delta; otherwise link it or record no independent delta. Consolidate durable repeated validation detail into one evidence capsule. |
 | `project-operating-rulebook-policy` | discover | turn | advisory-only | When adding or resolving project/team operating behavior policy, keep human-readable rulebook compatibility surfaces and machine-readable capability bindings linked to typed policy records. |
 | `record-first-validation` | discover | turn | advisory-only | Before claiming validation is complete, attach or summarize concrete validation evidence from canonical records/tests. |
@@ -105,6 +107,57 @@ This file explains typed behavior policies for humans/LLMs. Do not edit it as so
 - Allowed target levels: discover, recommend, warn
 - Rollback target: discover
   - Co-change checklist proves noisy for changes with no distributed references.
+
+## paid-run-cash-cap-reserve
+
+- Title: Size paid-run cash caps as expected spend plus the largest single-call reservation
+- Scope: host-project
+- Stage: turn
+- Level: default
+- Runtime: advisory-only
+- Source record: `.lazy-harness/ssot/paid-run-cash-caps.md`
+- Summary: Before proposing or freezing a paid run budget, set the cash cap to at least expected spend plus the largest single pre-effect reservation; a multi-question Jev call reserves questions x the per-question quote. Report expected spend and reservation headroom separately. When raising an additional-cash ceiling, raise every ledger step limit to the same approved absolute value and report the headroom between cumulative liability and that limit.
+
+### Applies to
+- proposing_paid_live_run_budget
+- freezing_runner_cash_cap
+- reviewing_runner_fund_cap_check
+
+### Evidence
+- user-confirmation: Rule placement option 1 on 2026-11-04: promote the cash-cap lesson to an operating rule after the same budget-design error stopped live runs twice.
+- record `.lazy-harness/ssot/paid-run-cash-caps.md`: Cap >= expected spend + largest single-call reservation; multi-question Jev reservation = questions x per-question pessimistic quote (4-question call about 0.046).
+- validation-output `.lazy-harness/ssot/paid-run-cash-caps.md`: Task352 and Task361 run7/run8 pre-permit stops; run8 attempt-stop evidence 'Task354 run cash cap reached' on a 3-question worktime-actor call.
+- validation-output `.lazy-harness/ssot/paid-run-cash-caps.md`: Task362 run9: step admission cap: judging; ledger step limit 0.324963128 (BASE+REMAIN+.25) was not raised with the runner ceiling 0.35.
+
+### Promotion / rollback
+- Requires confirmation: true
+- Allowed target levels: discover, recommend, default
+- Rollback target: recommend
+  - The quote formula or per-call question bound changes.
+  - Runners stop reserving a pessimistic quote before effects.
+
+## plain-language-research-reports
+
+- Title: Explain research reports in plain Korean for human review
+- Scope: host-project
+- Stage: turn
+- Level: recommend
+- Runtime: advisory-only
+- Source record: `.lazy-harness/planning/v2-vision-feasibility-research.md`
+- Summary: 보고서는 비전문가도 이해할 쉬운 한국어로 작성한다. 무엇을 왜 어떻게 했고 무엇을 확인/미확인했는지 먼저 설명한다. 전문 용어는 처음에 일상어와 구체 사례로 풀고, 성공 수치만 나열하거나 기계적 시험을 실제 모델 효과로 과장하지 않는다. 기술 세부는 별도 구간에 둔다.
+
+### Applies to
+- research_report_readability
+- writing_research_report
+
+### Evidence
+- user-confirmation: User explicitly requested that future reports be understandable to people, after asking for explanations of fixture, version and database atomicity passages.
+
+### Promotion / rollback
+- Requires confirmation: true
+- Allowed target levels: discover, recommend
+- Rollback target: discover
+  - Simplification conceals limitations or misstates evidence.
 
 ## primary-canonical-record
 

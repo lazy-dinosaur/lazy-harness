@@ -1,4 +1,5 @@
 """Local-only integration tests; never read production connection settings."""
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -29,8 +30,22 @@ def host(dsn):
     return host_id
 
 
+_OPERATORS = {"IF", "THEN", "AND", "OR", "NOT", "WHEN", "UNLESS"}
+
+
+def _subject_of(text):
+    """First non-operator word without a trailing Korean particle: a short object noun the fact contains verbatim."""
+    for token in re.split(r"\s+", text):
+        word = re.sub(r"(은|는|이|가|을|를|의|에|와|과)$", "", token.strip("`'\".,()"))
+        if word and word.upper() not in _OPERATORS:
+            return word[:20]
+    return "합성"
+
+
 def judgement(host, operation="add", target=None, text="new", kind="fact", source="user_confirmed"):
-    fact = {"operation": operation, "fact": text, "kind": kind, "evidence_source": source, "subject": text,
+    fact = {"operation": operation, "fact": text, "kind": kind, "evidence_source": source, "subject": _subject_of(text),  # object noun phrase (1..3 words, no operator), verbatim in the fact
+            # current subject contract (subject_contract.metadata_errors): one type + one-line description
+            "subject_type": "기능", "subject_description": "domain의 합성 주어는 저장소 통합 테스트용 합성 기능이다.",
             "evidence_quote": text, "keywords": [text], "reason": "synthetic correction",
             "evidence_refs": [{"type": "user_utterance", "locator": "test/local", "quote": text}]}
     if kind in ("decision", "constraint"):  # standard v1: who decided + what was decided
@@ -45,10 +60,14 @@ def judgement(host, operation="add", target=None, text="new", kind="fact", sourc
 
 def fixture(operation="add", text="new", excerpt=None, revision=None):
     if operation == "add":
+        # current seeded record-need questions (templates.record_need: is_new, is_supported, durability, impact)
         answers = {"is_new": {"type": "noul", "noul": .96},
+                   "is_supported": {"type": "choice", "choice": "supported",
+                                    "probabilities": {"supported": .97, "contradicted": .01, "insufficient": .01, "none_or_uncertain": .01}},
                    "durability": {"type": "choice", "choice": "durable_fact",
                                   "probabilities": {"durable_fact": .96, "none_or_uncertain": .04}},
-                   "should_record": {"type": "noul", "noul": .95}}
+                   "impact": {"type": "choice", "choice": "changes_decisions",
+                              "probabilities": {"changes_decisions": .97, "reference_only": .01, "no_future_use": .01, "none_or_uncertain": .01}}}
         state = {"narrative": "synthetic", "candidate_fact": text, "evidence_quote": text,
                  "existing_records_excerpt": ""}
         template = ("record-need", "v0.2.2")
@@ -153,12 +172,17 @@ def test_register_batch_complete_add_update_cas_and_queue(dsn, host):
 
     decision = judgement(host, "add", text="new decision", kind="decision", source="ai_inference")
     decision_fixture = fixture(text="new decision")
-    _, _, receipt = process(dsn, decision, decision_fixture)
-    assert pg.digest(dsn, decision["work_unit_id"], True, {receipt: decision_fixture})["status"] == "processed"
+    decision_entry, _, receipt = process(dsn, decision, decision_fixture)
+    # P09 (decision from ai_inference) = queue_for_human: digestion parks it in the confirmation queue
+    # (DIGEST_RULE) instead of writing an absorption row; nothing becomes canonical.
+    assert pg.digest(dsn, decision["work_unit_id"], True, {receipt: decision_fixture})["status"] == "deferred_to_review"
     assert len([f for f in pg.rows(dsn, "fragment") if f["host_id"] == host]) == 1
-    assert len([q for q in pg.rows(dsn, "confirmation_queue") if str(q["entry_id"]) ==
-                next(a["entry_id"] for a in pg.rows(dsn, "absorption") if str(a["work_unit_id"]) == decision["work_unit_id"])]) == 1
-    assert next(a for a in pg.rows(dsn, "absorption") if str(a["work_unit_id"]) == decision["work_unit_id"])["rule_id"] == "P09"
+    queued = [q for q in pg.rows(dsn, "confirmation_queue") if str(q["entry_id"]) == decision_entry["entry_id"]]
+    assert len(queued) == 1 and queued[0]["rule_id"] == pg.DIGEST_RULE
+    reason = queued[0]["reason"]
+    reason = __import__("json").loads(reason) if isinstance(reason, str) else reason
+    assert reason["reasons"] == ["policy requires confirmation"] and reason["policy_rule"] == "P09"
+    assert not any(str(a["work_unit_id"]) == decision["work_unit_id"] for a in pg.rows(dsn, "absorption"))
 
 
 def test_deprecate_never_deletes(dsn, host):

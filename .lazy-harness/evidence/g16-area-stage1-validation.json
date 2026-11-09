@@ -1,0 +1,20 @@
+{
+  "scope": "G16 area-domain rebuild Stage 1 offline",
+  "primary": ".lazy-harness/spec/v2-knowledge-module-schema-delta.md",
+  "lazy_check": {"ok": true, "checkedFiles": 130, "errors": 0, "warnings": 0, "artifact": "experiments/v2-knowledge-module-runner-01/scale-04/area-lazy-check.json"},
+  "tests": [
+    {"file":"scale-04/test_area_offline.py", "passed":12, "seconds":0.091},
+    {"file":"test_subject_merge.py", "passed":17, "seconds":36.45},
+    {"file":"test_subject_route.py", "passed":3, "seconds":12.81},
+    {"file":"test_domain_router.py", "passed":14, "seconds":10.04},
+    {"suite":"generation/hierarchy failed-case followup", "passed":43, "seconds":0.721, "note":"includes imported fixture classes; not a unique-case total"}
+  ],
+  "direct_probe": {"records":598,"pilot_records":55,"facts_preserved":850,"facts_official_doc":850,"official_documents":580,"unconfirmed_documents":18,"pilot_official_documents":54,"pilot_unconfirmed_documents":1},
+  "plans": {"pilot-area-10":"d9db179c6a040461d588cfd8e2e6f90192200d4b6295d1565eb513d0890e2240","pilot-area":"3351ebf3b2f5dba42bc1664ccef6f1126e389af36af672794d4e139ea930337d"},
+  "paid_calls":0,
+  "database_boundary":"Only existing test_session_guard owned local regression fixtures; no remote/product/pilot DB",
+  "pilot_feature_state":"read-only; no original paid/generation/checkpoint edits",
+  "staged_states":"absent; Main performs cache import before catalog draft",
+  "remaining":"Main catalog generation and user confirmation, actual 10/55 absorption and independent area/held-zero acceptance",
+  "full_regression":"not run; user prohibited; standard dry-run only"
+}

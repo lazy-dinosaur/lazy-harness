@@ -54,26 +54,31 @@ def test_core_strips_generic_tails_only():
 def test_record_time_reuses_existing_subject_and_keeps_documents_apart(dsn, host):
     assert absorb(dsn, body_of(host, "예약관리는 30분 단위로 예약을 받는다", "예약관리"),
                   same=same, embed_fn=fake_embed)["status"] == "absorbed"
-    rec = lambda f: knowledge_cli.record(dsn, {"host_id": host, "partition_key": "D", "facts": [f]}, same=same, embed_fn=fake_embed)
+    # 2026-10-15 user correction (schema-delta): link the confirmed subject by id, never reinterpret or rewrite the
+    # sentence at storage time. The record only reads the dictionary and leaves a PROVISIONAL link for digestion.
+    rec = lambda f: knowledge_cli.record(dsn, {"host_id": host, "partition_key": "domain", "facts": [f]}, same=same, embed_fn=fake_embed)
+    with pg.connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute("select subject_id::text from knowledge.subject where host_id=%s and name='예약관리'", (host,))
+        existing = cur.fetchone()[0]
     recorded = []
     # generic tail: code match, no Jev
     out = rec(body_of(host, "예약관리 페이지는 10분 단위로 예약을 받는다", "예약관리 페이지")["facts"][0])
     recorded.append(out["entry_id"])
-    assert out.get("subjects") == [{"fact_index": 0, "from": "예약관리 페이지", "to": "예약관리", "how": "alias"}], out
     f = stored(dsn, out["entry_id"])
-    assert f["fact"] == "예약관리는 10분 단위로 예약을 받는다" and f["subject"] == "예약관리"
-    assert f["subject_as_written"] == "예약관리 페이지" and not f.get("subject_new")
+    p = f["subject_provisional"]
+    assert (p["how"], p["subject_id"], p["as_written"], p["status"]) == ("alias", existing, "예약관리 페이지", "PROVISIONAL"), p
+    assert f["fact"] == "예약관리 페이지는 10분 단위로 예약을 받는다" and f["subject"] == "예약관리"  # sentence verbatim
     # other spelling: vector candidate + Jev with sentences (JSON)
     out = rec(body_of(host, "예약 관리 기능에서 취소는 1시간 전까지다", "예약 관리 기능")["facts"][0])
     recorded.append(out["entry_id"])
-    assert out.get("subjects") == [{"fact_index": 0, "from": "예약 관리 기능", "to": "예약관리", "how": "same_entity"}], out
-    assert stored(dsn, out["entry_id"])["fact"] == "예약관리에서 취소는 1시간 전까지다"
+    f = stored(dsn, out["entry_id"])
+    assert (f["subject_provisional"]["how"], f["subject_provisional"]["subject_id"]) == ("same_entity", existing)
+    assert f["fact"] == "예약 관리 기능에서 취소는 1시간 전까지다"
     # a document about it stays a different subject and the record never writes the dictionary
     out = rec(body_of(host, "예약관리 SDD는 이번 작업에서 갱신되지 않는다", "예약관리 SDD")["facts"][0])
     recorded.append(out["entry_id"])
-    assert "subjects" not in out, out
     f = stored(dsn, out["entry_id"])
-    assert f["subject"] == "예약관리 SDD" and f["subject_new"] is True
+    assert f["subject"] == "예약관리 SDD" and f["subject_new"] is True and f["subject_provisional"]["how"] == "new"
     assert [r for r in pg.rows(dsn, "subject") if r["host_id"] == host and r["name"] == "예약관리 SDD"] == []
     for eid in recorded:  # leave no 'proposed' entry behind for other tests' batch(window=1)
         body = [e for e in pg.rows(dsn, "ledger_entry") if e["entry_id"] == eid][0]["judgement_body"]
@@ -89,7 +94,8 @@ def test_digestion_rechecks_names_registered_after_the_record(dsn, host):
     pg.complete(dsn, second["work_unit_id"])
     assert digest_driver.run_digestion(dsn, second["work_unit_id"], judge_record, same=same, embed_fn=fake_embed)["status"] == "absorbed"
     rows = frag(dsn, host, "예약관리")
-    assert sorted(r["text"] for r in rows) == ["예약관리는 10분 단위로 예약을 받는다", "예약관리는 30분 단위로 예약을 받는다"]
+    # 2026-10-15 user correction: the sentence is never rewritten; the existing subject is linked by id
+    assert sorted(r["text"] for r in rows) == ["예약관리 페이지는 10분 단위로 예약을 받는다", "예약관리는 30분 단위로 예약을 받는다"]
     assert len({r["subject_id"] for r in rows}) == 1 and rows[0]["subject_id"]
     assert [r["name"] for r in pg.rows(dsn, "subject") if r["host_id"] == host] == ["예약관리"]
 
@@ -97,7 +103,7 @@ def test_digestion_rechecks_names_registered_after_the_record(dsn, host):
     assert absorb(dsn, body_of(host, "채팅은 30분 뒤 닫힌다", "채팅"), same=same, embed_fn=fake_embed)["status"] == "absorbed"
     contra = lambda state, texts, q: [{"noul": 0.9 if "예약관리는 30분" in t else 0.1} for t in texts]
     out = pg.scan_contradictions(dsn, second["work_unit_id"], contra)
-    assert out == {"scanned": 1, "contradictions": 1}, out
+    assert out == {"scanned": 1, "contradictions": 1, "evidence_needed": 0}, out
     logged = [q for q in pg.rows(dsn, "confirmation_queue") if q["rule_id"] == "canon_contradiction" and q["entry_id"] == e2["entry_id"]]
     assert len(logged) == 1 and "예약관리는 30분" in str(logged[0]["reason"])
 

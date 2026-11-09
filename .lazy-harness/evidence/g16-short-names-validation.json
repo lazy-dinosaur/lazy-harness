@@ -1,0 +1,33 @@
+{
+  "work_unit": "G16 short area/subject names",
+  "mode": "offline-only",
+  "focused": {
+    "initial_cases": 61,
+    "initial_passed": 58,
+    "initial_failed": 3,
+    "followup_cases": 6,
+    "followup_passed": 6,
+    "followup_seconds": 0.112,
+    "initial_seconds": 1.038,
+    "resolution": "name+description vector expectation updated; legacy subject-refix marks generation domain as hint; failed3 plus changed v4 import1 plus new alias/area/subscription tests2 passed",
+    "logs": ["experiments/v2-knowledge-module-runner-01/scale-04/short-names-tests.log", "experiments/v2-knowledge-module-runner-01/scale-04/short-names-followup.log"]
+  },
+  "fast": {"command": "lazy check --files <26 changed files> --format=json", "runs": 1, "checkedFiles": 26, "errors": [], "warnings": [], "artifact": "experiments/v2-knowledge-module-runner-01/scale-04/short-names-lazy-check.json"},
+  "standard": {"mode": "dry-run-only", "reason": "User explicitly forbids full lazy test, paid/network, containers and background jobs", "artifact": "experiments/v2-knowledge-module-runner-01/scale-04/short-names-standard-plan.json"},
+  "probe": "experiments/v2-knowledge-module-runner-01/scale-04/short-names-probe.json",
+  "source_facts": 850,
+  "source_records": 55,
+  "distinct_names_needing_shortening": 105,
+  "pilot_feature_files_unchanged": 189840,
+  "existing_area10_state": "preserved; Main must archive the old Stage-1 import/draft state before new prepare/import",
+  "plans_are_previews": true,
+  "plans": {"pilot-area-10": "4c03831549acc6ad070a0451216f4f0cf42f478b3f24af37e4a5ed73343b8c1f", "pilot-area": "94a58cf170e0791ca174270209c7709296bf95cce9675b106c2e62235391e879"},
+  "paid_calls": 0,
+  "database_calls": 0,
+  "actual_catalog_confirmation_written": false,
+  "actual_shortening_executed": false,
+  "background_jobs": 0,
+  "git_mutation_commands": 0,
+  "full_regression_executed": false,
+  "main_commands": "experiments/v2-knowledge-module-runner-01/scale-04/README.md CURRENT short names"
+}

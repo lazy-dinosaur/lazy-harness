@@ -55,6 +55,7 @@ def update_entry(dsn, host, uid, fid, new, now, exp=1):
 def add_entry(dsn, host, uid, text):
     body = judgement(host, text=text)
     body["work_unit_id"] = uid
+    body["partition_key"] = "p0"  # same partition as the waiting change it must not outrun
     e = pg.register(dsn, body)
     pg.batch(dsn, 1, {e["entry_id"]: [fixture(text=text)]}, entry_ids=[e["entry_id"]])
     return e["entry_id"]
@@ -103,7 +104,8 @@ def test_p0_3_stale_approval_is_for_the_revision_seen(dsn, host):
 
 def test_p0_3_update_needs_the_read_revision(dsn, host):
     f = seed(dsn, host, "p0d-1", "제한은 300자다")
-    fact = {"operation": "update", "kind": "fact", "subject": "제한", "fact": "제한은 1000자다", "reason": "r",
+    fact = {"operation": "update", "kind": "fact", "subject": "제한", "subject_type": "기능",
+            "subject_description": "p0의 제한은 길이 제한 기능이다.", "fact": "제한은 1000자다", "reason": "r",
             "evidence_source": "user_confirmed", "target_ref": f,
             "evidence_refs": [{"type": "user_utterance", "locator": "t", "quote": "제한은 1000자다"}]}
     out = knowledge_cli.record(dsn, {"host_id": host, "partition_key": "p0", "facts": [fact]})

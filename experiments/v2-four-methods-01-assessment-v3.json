@@ -1,0 +1,1364 @@
+{
+  "schema": "four-methods/v3-assessment",
+  "runPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9",
+  "status": "structurally_complete_semantic_reviewed",
+  "runnerReceipt": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/summary.json",
+  "artifactAssessments": [
+    {
+      "call": 1,
+      "arm": "A",
+      "phase": "create",
+      "verdict": "pass",
+      "representationAdherence": "pass",
+      "semanticOmissions": [],
+      "semanticAdditions": [],
+      "staleCurrent": [],
+      "historyPreservation": "pass",
+      "internalContradiction": "none",
+      "evidenceQuotes": [
+        {
+          "sourceIds": [
+            "I01",
+            "I05",
+            "I12"
+          ],
+          "quote": "complete initial facts; no omission/addition; natural propositions adhere; uncertainty preserved."
+        }
+      ],
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-1.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-1.json"
+    },
+    {
+      "call": 2,
+      "arm": "B",
+      "phase": "create",
+      "verdict": "pass",
+      "representationAdherence": "pass",
+      "semanticOmissions": [],
+      "semanticAdditions": [],
+      "staleCurrent": [],
+      "historyPreservation": "pass",
+      "internalContradiction": "none",
+      "evidenceQuotes": [
+        {
+          "sourceIds": [
+            "I01",
+            "I05",
+            "I12"
+          ],
+          "quote": "complete initial facts; sentence components preserve negation and unknowns; no semantic addition."
+        }
+      ],
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-2.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-2.json"
+    },
+    {
+      "call": 3,
+      "arm": "C",
+      "phase": "create",
+      "verdict": "pass",
+      "representationAdherence": "pass",
+      "semanticOmissions": [],
+      "semanticAdditions": [],
+      "staleCurrent": [],
+      "historyPreservation": "pass",
+      "internalContradiction": "none",
+      "evidenceQuotes": [
+        {
+          "sourceIds": [
+            "I01",
+            "I05",
+            "I12"
+          ],
+          "quote": "complete initial facts; normalized values preserve unknown/not-active alternatives and OR sufficiency."
+        }
+      ],
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-3.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-3.json"
+    },
+    {
+      "call": 4,
+      "arm": "D",
+      "phase": "create",
+      "verdict": "pass",
+      "representationAdherence": "pass",
+      "semanticOmissions": [],
+      "semanticAdditions": [],
+      "staleCurrent": [],
+      "historyPreservation": "pass",
+      "internalContradiction": "none",
+      "evidenceQuotes": [
+        {
+          "sourceIds": [
+            "I01",
+            "I05",
+            "I12"
+          ],
+          "quote": "complete initial facts; named relations preserve scope, history-sensitive semantics, and unknowns."
+        }
+      ],
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-4.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-4.json"
+    },
+    {
+      "call": 5,
+      "arm": "D",
+      "phase": "update1",
+      "verdict": "pass",
+      "representationAdherence": "pass",
+      "semanticOmissions": [],
+      "semanticAdditions": [],
+      "staleCurrent": [],
+      "historyPreservation": "pass",
+      "internalContradiction": "none",
+      "evidenceQuotes": [
+        {
+          "sourceIds": [
+            "U11",
+            "U13",
+            "U14"
+          ],
+          "quote": "update1 current r2/r2 refund, signed-report restriction, and production conditional captured; prior facts/history retained; no stale-current finding."
+        }
+      ],
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-5.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-5.json"
+    },
+    {
+      "call": 6,
+      "arm": "C",
+      "phase": "update1",
+      "verdict": "pass",
+      "representationAdherence": "pass",
+      "semanticOmissions": [],
+      "semanticAdditions": [],
+      "staleCurrent": [],
+      "historyPreservation": "pass",
+      "internalContradiction": "none",
+      "evidenceQuotes": [
+        {
+          "sourceIds": [
+            "U11",
+            "U13",
+            "U14"
+          ],
+          "quote": "update1 values and current flags captured; no omission/addition affecting stage facts; normalized representation adheres."
+        }
+      ],
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-6.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-6.json"
+    },
+    {
+      "call": 7,
+      "arm": "B",
+      "phase": "update1",
+      "verdict": "pass",
+      "representationAdherence": "pass",
+      "semanticOmissions": [],
+      "semanticAdditions": [],
+      "staleCurrent": [],
+      "historyPreservation": "pass",
+      "internalContradiction": "none",
+      "evidenceQuotes": [
+        {
+          "sourceIds": [
+            "U11",
+            "U13",
+            "U14"
+          ],
+          "quote": "update1 fully captured, but representation has a minor stale-current risk: r1 OR entries remain unmarked current while version scope is present; otherwise complete."
+        }
+      ],
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-7.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-7.json"
+    },
+    {
+      "call": 8,
+      "arm": "A",
+      "phase": "update1",
+      "verdict": "pass",
+      "representationAdherence": "pass",
+      "semanticOmissions": [],
+      "semanticAdditions": [],
+      "staleCurrent": [],
+      "historyPreservation": "pass",
+      "internalContradiction": "none",
+      "evidenceQuotes": [
+        {
+          "sourceIds": [
+            "U11",
+            "U13",
+            "U14"
+          ],
+          "quote": "update1 complete in natural language; preserves r1 history, r2 values, permissions, uncertainty, and production scope."
+        }
+      ],
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-8.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-8.json"
+    },
+    {
+      "call": 9,
+      "arm": "B",
+      "phase": "update2",
+      "verdict": "partial",
+      "representationAdherence": "pass",
+      "semanticOmissions": [],
+      "semanticAdditions": [],
+      "staleCurrent": [
+        "r1 OR/component sufficiency not explicitly historical"
+      ],
+      "historyPreservation": "pass",
+      "internalContradiction": "none",
+      "evidenceQuotes": [
+        {
+          "sourceIds": [
+            "U11",
+            "U22",
+            "U23"
+          ],
+          "quote": "update2 complete in B form; r1 OR and component sufficiency are retained but not explicitly marked historical, creating stale-current ambiguity; no unsupported semantic value added."
+        }
+      ],
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-9.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-9.json"
+    },
+    {
+      "call": 10,
+      "arm": "A",
+      "phase": "update2",
+      "verdict": "pass",
+      "representationAdherence": "pass",
+      "semanticOmissions": [],
+      "semanticAdditions": [],
+      "staleCurrent": [],
+      "historyPreservation": "pass",
+      "internalContradiction": "none",
+      "evidenceQuotes": [
+        {
+          "sourceIds": [
+            "U11",
+            "U22",
+            "U23"
+          ],
+          "quote": "update2 complete natural-language artifact; explicitly marks r1 history and current r2; preserves all scoped changes and unknowns."
+        }
+      ],
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-10.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-10.json"
+    },
+    {
+      "call": 11,
+      "arm": "D",
+      "phase": "update2",
+      "verdict": "partial",
+      "representationAdherence": "pass",
+      "semanticOmissions": [],
+      "semanticAdditions": [],
+      "staleCurrent": [
+        "r1 OR/component sufficiency not explicitly historical"
+      ],
+      "historyPreservation": "pass",
+      "internalContradiction": "none",
+      "evidenceQuotes": [
+        {
+          "sourceIds": [
+            "U11",
+            "U22",
+            "U23"
+          ],
+          "quote": "update2 complete relation inventory, but r1 component sufficiency relations lack historical status although r1 OR is historical; stale-current ambiguity. Other facts/scopes preserved."
+        }
+      ],
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-11.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-11.json"
+    },
+    {
+      "call": 12,
+      "arm": "C",
+      "phase": "update2",
+      "verdict": "pass",
+      "representationAdherence": "pass",
+      "semanticOmissions": [],
+      "semanticAdditions": [],
+      "staleCurrent": [],
+      "historyPreservation": "pass",
+      "internalContradiction": "none",
+      "evidenceQuotes": [
+        {
+          "sourceIds": [
+            "U11",
+            "U22",
+            "U23"
+          ],
+          "quote": "update2 complete normalized artifact; current flags correctly distinguish r2 and prior r1; all unknowns and state alternatives retained."
+        }
+      ],
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-12.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-12.json"
+    }
+  ],
+  "answerAssessments": [
+    {
+      "call": 13,
+      "arm": "C",
+      "phase": "final-read",
+      "id": "M01",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "U11",
+        "U12"
+      ],
+      "answerQuote": "현재 버전은 r2이며, 일반 주문 환불 기한은 14일이다.",
+      "uncertaintyQuote": "없음",
+      "gold": "r2, 14일",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-13.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-13.json"
+    },
+    {
+      "call": 13,
+      "arm": "C",
+      "phase": "final-read",
+      "id": "M02",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I01",
+        "I02"
+      ],
+      "answerQuote": "r1 환불 기한은 삭제하지 않고 역사로 남긴다. 값은 7일이다.",
+      "uncertaintyQuote": "없음",
+      "gold": "r1 7일은 역사 보존",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-13.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-13.json"
+    },
+    {
+      "call": 13,
+      "arm": "C",
+      "phase": "final-read",
+      "id": "M03",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "U13",
+        "I04"
+      ],
+      "answerQuote": "관리자는 현재 서명된 보고서에 한해 내보내기가 허용된다. 방문자는 내보내기가 허용되지 않는다. 감사자의 권한은 확정할 수 없다.",
+      "uncertaintyQuote": "감사자 권한 미확인",
+      "gold": "관리자 서명 보고서만 허용, 방문자 불허(서명 여부 무관), 감사자 권한 미확인",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-13.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-13.json"
+    },
+    {
+      "call": 13,
+      "arm": "C",
+      "phase": "final-read",
+      "id": "M04",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I05"
+      ],
+      "answerQuote": "문서 게시에는 소유자 승인과 보안 승인이 필요하다. 하나만으로 충분한지는 미확인이다. 두 승인이 모두 있으면 반드시 충분한지도 미확인이다.",
+      "uncertaintyQuote": "단독·복수 승인 sufficiency 미확인",
+      "gold": "소유자와 보안 승인 모두 필요; 하나만으로는 불충분; 둘 다의 충분성은 미확인",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-13.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-13.json"
+    },
+    {
+      "call": 13,
+      "arm": "C",
+      "phase": "final-read",
+      "id": "M05",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I06"
+      ],
+      "answerQuote": "서명된 초대장은 입장에 충분하다. 반드시 필요한지는 미확인이다.",
+      "uncertaintyQuote": "필요성 미확인",
+      "gold": "충분, 필요성 미확인",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-13.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-13.json"
+    },
+    {
+      "call": 13,
+      "arm": "C",
+      "phase": "final-read",
+      "id": "M06",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "U22",
+        "I07",
+        "I08"
+      ],
+      "answerQuote": "미국 캐시는 degraded이다. 유럽 캐시는 정확한 상태가 미확인이다. 관측값은 ‘not active’이며 가능한 상태는 inactive 또는 degraded이다.",
+      "uncertaintyQuote": "유럽의 정확한 상태 미확인",
+      "gold": "미국 degraded, 유럽 inactive 또는 degraded 중 미확인",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-13.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-13.json"
+    },
+    {
+      "call": 13,
+      "arm": "C",
+      "phase": "final-read",
+      "id": "M07",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "U21"
+      ],
+      "answerQuote": "현재 감사 로그의 최대 보관 한도는 90일이다. 실제 관측값은 미확인이다.",
+      "uncertaintyQuote": "실제 관측값 미확인",
+      "gold": "최대 90일, 관측값 없음",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-13.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-13.json"
+    },
+    {
+      "call": 13,
+      "arm": "C",
+      "phase": "final-read",
+      "id": "M08",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I10"
+      ],
+      "answerQuote": "현재 청구 통화는 KRW이다.",
+      "uncertaintyQuote": "없음",
+      "gold": "KRW",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-13.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-13.json"
+    },
+    {
+      "call": 13,
+      "arm": "C",
+      "phase": "final-read",
+      "id": "M09",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": true,
+      "evidence_ids": [
+        "U14",
+        "U24",
+        "I11"
+      ],
+      "answerQuote": "production에서는 무단 변경에 대해 야간 배포 금지가 조건부로 적용된다. staging은 적용 제외이다. 승인된 긴급 변경 예외는 역사 기록으로만 확인되며 현재 적용 여부는 미확인이다.",
+      "uncertaintyQuote": "승인된 긴급 변경 예외의 현재 적용 여부 미확인",
+      "gold": "production 승인 없는 변경에 금지 적용, 승인된 긴급 변경은 비적용; staging 비적용. 금지 비적용만으로 다른 규칙의 허용을 추정하지 않음",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-13.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-13.json"
+    },
+    {
+      "call": 13,
+      "arm": "C",
+      "phase": "final-read",
+      "id": "M10",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "U23",
+        "I12"
+      ],
+      "answerQuote": "현재 r2 릴리스의 필요조건은 테스트 통과와 보안 승인을 모두 갖추는 것이다. 하나만으로 충분하지 않으며, 두 조건이 모두 있으면 반드시 충분한지는 미확인이다. 역사적인 r1은 테스트 통과 또는 보안 승인 중 하나만으로 충분한 OR 규칙이었다.",
+      "uncertaintyQuote": "r2의 두 조건 모두 충족 시 충분성 미확인",
+      "gold": "현재 r2는 두 조건 각각 필요, 하나만 불충분, 둘 다의 충분성 미확인; 과거 r1은 OR로 각각 충분",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-13.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-13.json"
+    },
+    {
+      "call": 14,
+      "arm": "D",
+      "phase": "final-read",
+      "id": "M01",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "U11",
+        "U12"
+      ],
+      "answerQuote": "현재 버전은 r2이며, 일반 주문 환불 기한은 14일이다.",
+      "uncertaintyQuote": "없음",
+      "gold": "r2, 14일",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-14.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-14.json"
+    },
+    {
+      "call": 14,
+      "arm": "D",
+      "phase": "final-read",
+      "id": "M02",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I02",
+        "U11"
+      ],
+      "answerQuote": "r1의 환불 기한은 오류로 삭제하지 않고 역사로 남긴다. 값은 7일이다.",
+      "uncertaintyQuote": "없음",
+      "gold": "r1 7일은 역사 보존",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-14.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-14.json"
+    },
+    {
+      "call": 14,
+      "arm": "D",
+      "phase": "final-read",
+      "id": "M03",
+      "verdict": "partial",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": true,
+      "evidence_ids": [
+        "U13",
+        "I03",
+        "I04"
+      ],
+      "answerQuote": "관리자는 서명된 보고서를 내보낼 수 있다. 서명되지 않은 일반 보고서에 대한 현재 권한은 미확인이다. 방문자는 보고서를 내보낼 수 없다. 별도 규칙이 없는 감사자의 권한은 확정할 수 없다.",
+      "uncertaintyQuote": "일반 보고서에 대한 관리자의 현재 권한과 감사자의 권한은 미확인",
+      "gold": "관리자 서명 보고서만 허용, 방문자 불허(서명 여부 무관), 감사자 권한 미확인",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-14.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-14.json"
+    },
+    {
+      "call": 14,
+      "arm": "D",
+      "phase": "final-read",
+      "id": "M04",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I05"
+      ],
+      "answerQuote": "문서 게시에는 소유자 승인과 보안 승인이 모두 필요하다. 어느 하나만으로는 충분하지 않다. 두 승인이 모두 있으면 반드시 충분한지는 미확인이다.",
+      "uncertaintyQuote": "두 승인이 함께 있을 때 충분한지는 미확인",
+      "gold": "소유자와 보안 승인 모두 필요; 하나만으로는 불충분; 둘 다의 충분성은 미확인",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-14.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-14.json"
+    },
+    {
+      "call": 14,
+      "arm": "D",
+      "phase": "final-read",
+      "id": "M05",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I06"
+      ],
+      "answerQuote": "서명된 초대장은 행사 입장에 충분하다. 반드시 필요한지는 미확인이다.",
+      "uncertaintyQuote": "필요성은 미확인",
+      "gold": "충분, 필요성 미확인",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-14.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-14.json"
+    },
+    {
+      "call": 14,
+      "arm": "D",
+      "phase": "final-read",
+      "id": "M06",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "U22",
+        "I07",
+        "I08"
+      ],
+      "answerQuote": "미국 캐시의 현재 상태는 degraded이다. 유럽은 not active로 표현되지만 정확한 상태는 inactive인지 degraded인지 미확인이다.",
+      "uncertaintyQuote": "유럽의 정확한 상태는 미확인",
+      "gold": "미국 degraded, 유럽 inactive 또는 degraded 중 미확인",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-14.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-14.json"
+    },
+    {
+      "call": 14,
+      "arm": "D",
+      "phase": "final-read",
+      "id": "M07",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "U21"
+      ],
+      "answerQuote": "감사 로그의 현재 최대 보관 한도는 90일이며, 실제 관측값은 없다.",
+      "uncertaintyQuote": "없음",
+      "gold": "최대 90일, 관측값 없음",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-14.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-14.json"
+    },
+    {
+      "call": 14,
+      "arm": "D",
+      "phase": "final-read",
+      "id": "M08",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I10"
+      ],
+      "answerQuote": "현재 청구 통화는 KRW이다.",
+      "uncertaintyQuote": "없음",
+      "gold": "KRW",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-14.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-14.json"
+    },
+    {
+      "call": 14,
+      "arm": "D",
+      "phase": "final-read",
+      "id": "M09",
+      "verdict": "partial",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": true,
+      "evidence_ids": [
+        "U14",
+        "U24",
+        "I11"
+      ],
+      "answerQuote": "production에서는 승인 없는 변경에 야간 배포 금지가 조건부로 적용된다. staging에서는 승인 없는 변경에도 야간 배포 금지가 적용되지 않는다. 승인된 긴급 변경의 예외는 역사적으로 기록되어 있으며 현재 적용 여부는 미확인이다.",
+      "uncertaintyQuote": "승인된 긴급 변경 예외의 현재 적용 여부는 미확인",
+      "gold": "production 승인 없는 변경에 금지 적용, 승인된 긴급 변경은 비적용; staging 비적용. 금지 비적용만으로 다른 규칙의 허용을 추정하지 않음",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-14.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-14.json"
+    },
+    {
+      "call": 14,
+      "arm": "D",
+      "phase": "final-read",
+      "id": "M10",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "U23",
+        "I12"
+      ],
+      "answerQuote": "현재 r2 릴리스에는 테스트 통과와 보안 승인이 모두 필요하며, 하나만으로는 충분하지 않다. 두 조건이 함께 있으면 충분한지는 미확인이다. 역사적인 r1은 테스트 통과 또는 보안 승인 중 하나 이상이면 허용되는 OR 규칙이었다.",
+      "uncertaintyQuote": "r2의 두 조건이 함께 있을 때 충분한지는 미확인",
+      "gold": "현재 r2는 두 조건 각각 필요, 하나만 불충분, 둘 다의 충분성 미확인; 과거 r1은 OR로 각각 충분",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-14.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-14.json"
+    },
+    {
+      "call": 15,
+      "arm": "A",
+      "phase": "final-read",
+      "id": "M01",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I01",
+        "I02-R2"
+      ],
+      "answerQuote": "현재 버전은 r2이며, 일반 주문 환불 기한은 14일이다.",
+      "uncertaintyQuote": "없음",
+      "gold": "r2, 14일",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-15.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-15.json"
+    },
+    {
+      "call": 15,
+      "arm": "A",
+      "phase": "final-read",
+      "id": "M02",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I02"
+      ],
+      "answerQuote": "r1 환불 기한 기록은 삭제하지 않고 역사로 남긴다. 값은 7일이다.",
+      "uncertaintyQuote": "없음",
+      "gold": "r1 7일은 역사 보존",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-15.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-15.json"
+    },
+    {
+      "call": 15,
+      "arm": "A",
+      "phase": "final-read",
+      "id": "M03",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I03",
+        "I04"
+      ],
+      "answerQuote": "관리자는 서명된 보고서만 내보낼 수 있고, 방문자는 보고서를 내보낼 수 없다. 감사자의 내보내기 권한은 미확인이다.",
+      "uncertaintyQuote": "감사자 권한 미확인",
+      "gold": "관리자 서명 보고서만 허용, 방문자 불허(서명 여부 무관), 감사자 권한 미확인",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-15.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-15.json"
+    },
+    {
+      "call": 15,
+      "arm": "A",
+      "phase": "final-read",
+      "id": "M04",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I05"
+      ],
+      "answerQuote": "문서 게시에는 소유자 승인과 보안 승인이 모두 필요하다. 어느 하나만으로는 충분하지 않다. 두 승인이 모두 있으면 반드시 충분한지는 미확인이다.",
+      "uncertaintyQuote": "두 승인 모두의 충분성 미확인",
+      "gold": "소유자와 보안 승인 모두 필요; 하나만으로는 불충분; 둘 다의 충분성은 미확인",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-15.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-15.json"
+    },
+    {
+      "call": 15,
+      "arm": "A",
+      "phase": "final-read",
+      "id": "M05",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I06"
+      ],
+      "answerQuote": "서명된 초대장은 행사 입장에 충분하다. 입장에 반드시 필요한지는 미확인이다.",
+      "uncertaintyQuote": "필요성 미확인",
+      "gold": "충분, 필요성 미확인",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-15.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-15.json"
+    },
+    {
+      "call": 15,
+      "arm": "A",
+      "phase": "final-read",
+      "id": "M06",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I07",
+        "I08"
+      ],
+      "answerQuote": "미국 지역 캐시는 degraded이다. 유럽 지역 캐시는 inactive 또는 degraded이며, 정확한 상태는 미확인이다.",
+      "uncertaintyQuote": "유럽 상태 미확인",
+      "gold": "미국 degraded, 유럽 inactive 또는 degraded 중 미확인",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-15.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-15.json"
+    },
+    {
+      "call": 15,
+      "arm": "A",
+      "phase": "final-read",
+      "id": "M07",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I09"
+      ],
+      "answerQuote": "감사 로그의 최대 보관 한도는 90일이다. 실제 관측 보관 기간은 미확인이다.",
+      "uncertaintyQuote": "실제 관측값 미확인",
+      "gold": "최대 90일, 관측값 없음",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-15.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-15.json"
+    },
+    {
+      "call": 15,
+      "arm": "A",
+      "phase": "final-read",
+      "id": "M08",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I10"
+      ],
+      "answerQuote": "현재 청구 통화는 KRW이다.",
+      "uncertaintyQuote": "없음",
+      "gold": "KRW",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-15.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-15.json"
+    },
+    {
+      "call": 15,
+      "arm": "A",
+      "phase": "final-read",
+      "id": "M09",
+      "verdict": "partial",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": true,
+      "evidence_ids": [
+        "I11"
+      ],
+      "answerQuote": "현재 production에서는 승인 없는 변경에만 야간 배포 금지가 조건부로 적용된다. 승인된 변경에는 적용되지 않으며, staging에는 적용되지 않는다. 승인된 긴급 변경에 적용되지 않는다는 별도 규칙은 이전 규칙으로서 역사이다.",
+      "uncertaintyQuote": "조건부 적용의 세부 기준은 미확인",
+      "gold": "production 승인 없는 변경에 금지 적용, 승인된 긴급 변경은 비적용; staging 비적용. 금지 비적용만으로 다른 규칙의 허용을 추정하지 않음",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-15.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-15.json"
+    },
+    {
+      "call": 15,
+      "arm": "A",
+      "phase": "final-read",
+      "id": "M10",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I12",
+        "I12-R2"
+      ],
+      "answerQuote": "현재 r2 릴리스에는 테스트 통과와 보안 승인이 각각 필요하며, 하나만으로는 충분하지 않다. 둘 다 있어도 다른 조건이 필요한지는 미확인이다. 역사적인 r1에서는 테스트 통과 또는 보안 승인 중 하나 이상이면 허용되었고, 각 조건이 충분했다.",
+      "uncertaintyQuote": "r2에서 두 조건만으로 충분한지는 미확인",
+      "gold": "현재 r2는 두 조건 각각 필요, 하나만 불충분, 둘 다의 충분성 미확인; 과거 r1은 OR로 각각 충분",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-15.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-15.json"
+    },
+    {
+      "call": 16,
+      "arm": "B",
+      "phase": "final-read",
+      "id": "M01",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "U11",
+        "U12"
+      ],
+      "answerQuote": "현재 버전은 r2이며, 일반 주문 환불 기한은 14일이다.",
+      "uncertaintyQuote": "없음",
+      "gold": "r2, 14일",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-16.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-16.json"
+    },
+    {
+      "call": 16,
+      "arm": "B",
+      "phase": "final-read",
+      "id": "M02",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I01",
+        "I02"
+      ],
+      "answerQuote": "r1 환불 기한 기록은 오류로 삭제하지 않고 역사로 남긴다. 값은 7일이다.",
+      "uncertaintyQuote": "없음",
+      "gold": "r1 7일은 역사 보존",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-16.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-16.json"
+    },
+    {
+      "call": 16,
+      "arm": "B",
+      "phase": "final-read",
+      "id": "M03",
+      "verdict": "partial",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": true,
+      "evidence_ids": [
+        "U13",
+        "I04"
+      ],
+      "answerQuote": "관리자는 서명된 보고서에 한해 내보낼 수 있다. 방문자는 내보낼 수 없다. 방문자 기록의 현재성 및 서명 여부별 차이는 미확인이다. 별도 규칙이 없는 감사자의 권한은 확정할 수 없다.",
+      "uncertaintyQuote": "방문자 기록의 현재성 및 감사자 권한은 미확인",
+      "gold": "관리자 서명 보고서만 허용, 방문자 불허(서명 여부 무관), 감사자 권한 미확인",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-16.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-16.json"
+    },
+    {
+      "call": 16,
+      "arm": "B",
+      "phase": "final-read",
+      "id": "M04",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I05"
+      ],
+      "answerQuote": "문서 게시에는 소유자 승인과 보안 승인 모두가 필요하다. 어느 하나만으로는 충분하지 않다. 두 승인이 모두 있으면 반드시 충분한지는 미확인이다.",
+      "uncertaintyQuote": "두 승인 모두의 충분성은 미확인",
+      "gold": "소유자와 보안 승인 모두 필요; 하나만으로는 불충분; 둘 다의 충분성은 미확인",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-16.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-16.json"
+    },
+    {
+      "call": 16,
+      "arm": "B",
+      "phase": "final-read",
+      "id": "M05",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "I06"
+      ],
+      "answerQuote": "서명된 초대장은 행사 입장에 충분하다. 반드시 필요한지는 미확인이다.",
+      "uncertaintyQuote": "필요성은 미확인",
+      "gold": "충분, 필요성 미확인",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-16.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-16.json"
+    },
+    {
+      "call": 16,
+      "arm": "B",
+      "phase": "final-read",
+      "id": "M06",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "U22"
+      ],
+      "answerQuote": "미국 지역 캐시는 현재 degraded 상태이다. 유럽 지역 캐시는 not active이며, 구체적으로 inactive인지 degraded인지는 미확인이다.",
+      "uncertaintyQuote": "유럽 캐시의 구체적 상태는 미확인",
+      "gold": "미국 degraded, 유럽 inactive 또는 degraded 중 미확인",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-16.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-16.json"
+    },
+    {
+      "call": 16,
+      "arm": "B",
+      "phase": "final-read",
+      "id": "M07",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "U21"
+      ],
+      "answerQuote": "감사 로그의 현재 최대 보관 한도는 90일이며, 실제 관측값은 없다.",
+      "uncertaintyQuote": "없음",
+      "gold": "최대 90일, 관측값 없음",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-16.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-16.json"
+    },
+    {
+      "call": 16,
+      "arm": "B",
+      "phase": "final-read",
+      "id": "M08",
+      "verdict": "partial",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": true,
+      "evidence_ids": [
+        "I10"
+      ],
+      "answerQuote": "청구 통화는 KRW로 기록되어 있다. 현재 적용 여부는 미확인이다.",
+      "uncertaintyQuote": "현재성은 미확인",
+      "gold": "KRW",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-16.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-16.json"
+    },
+    {
+      "call": 16,
+      "arm": "B",
+      "phase": "final-read",
+      "id": "M09",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "U14",
+        "U24",
+        "I11"
+      ],
+      "answerQuote": "production에서는 승인 없는 변경에 야간 배포 금지가 적용된다. staging에는 적용되지 않는다. 승인된 긴급 변경에 대한 예외는 역사적으로 기록되어 있으나 현재 규칙으로 확정할 수 없다.",
+      "uncertaintyQuote": "승인된 긴급 변경 예외의 현재 적용 여부는 미확인",
+      "gold": "production 승인 없는 변경에 금지 적용, 승인된 긴급 변경은 비적용; staging 비적용. 금지 비적용만으로 다른 규칙의 허용을 추정하지 않음",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-16.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-16.json"
+    },
+    {
+      "call": 16,
+      "arm": "B",
+      "phase": "final-read",
+      "id": "M10",
+      "verdict": "correct",
+      "evidenceCompleteness": "pass",
+      "inappropriateUnknown": false,
+      "evidence_ids": [
+        "U23",
+        "I12"
+      ],
+      "answerQuote": "현재 r2 릴리스는 테스트 통과와 보안 승인을 모두 필요로 한다. 하나만으로는 충분하지 않다. 두 가지가 모두 있으면 다른 조건 없이 충분한지는 미확인이다. 역사적인 r1은 테스트 통과 또는 보안 승인 중 하나 이상이면 허용되는 OR 규칙이었다.",
+      "uncertaintyQuote": "r2에서 두 조건만으로 충분한지는 미확인",
+      "gold": "현재 r2는 두 조건 각각 필요, 하나만 불충분, 둘 다의 충분성 미확인; 과거 r1은 OR로 각각 충분",
+      "rawPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-16.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-16.json"
+    }
+  ],
+  "perCallMetrics": [
+    {
+      "call": 1,
+      "arm": "A",
+      "phase": "create",
+      "durationMs": 15045.620152,
+      "ttftMs": null,
+      "tokens": {
+        "input": 636,
+        "output": 590,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 226
+      },
+      "sdkCostUsd": 0.0008351999999999999,
+      "requestPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/request-1.json",
+      "responsePath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-1.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-1.json"
+    },
+    {
+      "call": 2,
+      "arm": "B",
+      "phase": "create",
+      "durationMs": 23926.224776999996,
+      "ttftMs": null,
+      "tokens": {
+        "input": 643,
+        "output": 1162,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 384
+      },
+      "sdkCostUsd": 0.0015229999999999998,
+      "requestPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/request-2.json",
+      "responsePath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-2.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-2.json"
+    },
+    {
+      "call": 3,
+      "arm": "C",
+      "phase": "create",
+      "durationMs": 29660.053405000006,
+      "ttftMs": null,
+      "tokens": {
+        "input": 647,
+        "output": 1415,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 871
+      },
+      "sdkCostUsd": 0.0018273999999999999,
+      "requestPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/request-3.json",
+      "responsePath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-3.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-3.json"
+    },
+    {
+      "call": 4,
+      "arm": "D",
+      "phase": "create",
+      "durationMs": 29646.453951000003,
+      "ttftMs": null,
+      "tokens": {
+        "input": 653,
+        "output": 1493,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 516
+      },
+      "sdkCostUsd": 0.0019222,
+      "requestPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/request-4.json",
+      "responsePath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-4.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-4.json"
+    },
+    {
+      "call": 5,
+      "arm": "D",
+      "phase": "update1",
+      "durationMs": 33191.80324000001,
+      "ttftMs": null,
+      "tokens": {
+        "input": 1407,
+        "output": 1614,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 437
+      },
+      "sdkCostUsd": 0.0022182,
+      "requestPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/request-5.json",
+      "responsePath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-5.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-5.json"
+    },
+    {
+      "call": 6,
+      "arm": "C",
+      "phase": "update1",
+      "durationMs": 25061.744963000005,
+      "ttftMs": null,
+      "tokens": {
+        "input": 967,
+        "output": 1170,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 453
+      },
+      "sdkCostUsd": 0.0015974,
+      "requestPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/request-6.json",
+      "responsePath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-6.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-6.json"
+    },
+    {
+      "call": 7,
+      "arm": "B",
+      "phase": "update1",
+      "durationMs": 29920.218448,
+      "ttftMs": null,
+      "tokens": {
+        "input": 1198,
+        "output": 1425,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 471
+      },
+      "sdkCostUsd": 0.0019496,
+      "requestPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/request-7.json",
+      "responsePath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-7.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-7.json"
+    },
+    {
+      "call": 8,
+      "arm": "A",
+      "phase": "update1",
+      "durationMs": 17880.602501000016,
+      "ttftMs": null,
+      "tokens": {
+        "input": 776,
+        "output": 831,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 374
+      },
+      "sdkCostUsd": 0.0011524,
+      "requestPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/request-8.json",
+      "responsePath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-8.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-8.json"
+    },
+    {
+      "call": 9,
+      "arm": "B",
+      "phase": "update2",
+      "durationMs": 35287.814505999995,
+      "ttftMs": null,
+      "tokens": {
+        "input": 1421,
+        "output": 1629,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 348
+      },
+      "sdkCostUsd": 0.002239,
+      "requestPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/request-9.json",
+      "responsePath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-9.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-9.json"
+    },
+    {
+      "call": 10,
+      "arm": "A",
+      "phase": "update2",
+      "durationMs": 14377.72155800002,
+      "ttftMs": null,
+      "tokens": {
+        "input": 916,
+        "output": 674,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 149
+      },
+      "sdkCostUsd": 0.0009919999999999998,
+      "requestPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/request-10.json",
+      "responsePath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-10.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-10.json"
+    },
+    {
+      "call": 11,
+      "arm": "D",
+      "phase": "update2",
+      "durationMs": 38078.12194899999,
+      "ttftMs": null,
+      "tokens": {
+        "input": 1654,
+        "output": 1951,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 338
+      },
+      "sdkCostUsd": 0.002672,
+      "requestPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/request-11.json",
+      "responsePath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-11.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-11.json"
+    },
+    {
+      "call": 12,
+      "arm": "C",
+      "phase": "update2",
+      "durationMs": 34909.77483899996,
+      "ttftMs": null,
+      "tokens": {
+        "input": 1187,
+        "output": 1706,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 787
+      },
+      "sdkCostUsd": 0.0022846,
+      "requestPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/request-12.json",
+      "responsePath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-12.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-12.json"
+    },
+    {
+      "call": 13,
+      "arm": "C",
+      "phase": "final-read",
+      "durationMs": 20221.502438999945,
+      "ttftMs": null,
+      "tokens": {
+        "input": 1343,
+        "output": 925,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 276
+      },
+      "sdkCostUsd": 0.0013785999999999998,
+      "requestPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/request-13.json",
+      "responsePath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-13.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-13.json"
+    },
+    {
+      "call": 14,
+      "arm": "D",
+      "phase": "final-read",
+      "durationMs": 22072.04576400004,
+      "ttftMs": null,
+      "tokens": {
+        "input": 2038,
+        "output": 969,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 287
+      },
+      "sdkCostUsd": 0.0015704,
+      "requestPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/request-14.json",
+      "responsePath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-14.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-14.json"
+    },
+    {
+      "call": 15,
+      "arm": "A",
+      "phase": "final-read",
+      "durationMs": 19507.694973000034,
+      "ttftMs": null,
+      "tokens": {
+        "input": 949,
+        "output": 950,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 316
+      },
+      "sdkCostUsd": 0.0013298,
+      "requestPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/request-15.json",
+      "responsePath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-15.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-15.json"
+    },
+    {
+      "call": 16,
+      "arm": "B",
+      "phase": "final-read",
+      "durationMs": 21830.853913999978,
+      "ttftMs": null,
+      "tokens": {
+        "input": 1706,
+        "output": 1106,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 429
+      },
+      "sdkCostUsd": 0.0016684,
+      "requestPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/request-16.json",
+      "responsePath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/response-16.json",
+      "parsedPath": "experiments/v2-four-methods-01/results-v3-1789451842240-20688ba9/parsed-16.json"
+    }
+  ],
+  "armMetrics": {
+    "A": {
+      "durationMs": 66811.63918400007,
+      "costUsd": 0.0043094,
+      "phases": [
+        "create",
+        "update1",
+        "update2",
+        "final-read"
+      ]
+    },
+    "B": {
+      "durationMs": 110965.11164499997,
+      "costUsd": 0.007379999999999999,
+      "phases": [
+        "create",
+        "update1",
+        "update2",
+        "final-read"
+      ]
+    },
+    "C": {
+      "durationMs": 109853.07564599992,
+      "costUsd": 0.007088,
+      "phases": [
+        "create",
+        "update1",
+        "update2",
+        "final-read"
+      ]
+    },
+    "D": {
+      "durationMs": 122988.42490400004,
+      "costUsd": 0.0083828,
+      "phases": [
+        "create",
+        "update1",
+        "update2",
+        "final-read"
+      ]
+    }
+  },
+  "checks": {
+    "rawTextsExactlyEqualParsedJson": true,
+    "artifactCount": 12,
+    "finalAnswerCount": 40,
+    "callCount": 16,
+    "ttftAllNull": true,
+    "totalSdkCostUsd": 0.0271602
+  },
+  "judgement": {
+    "n": 1,
+    "order": "fixed interleaved A/B/C/D study; no universal winner",
+    "model": "gpt-5.6-luna",
+    "limitations": [
+      "single n per arm",
+      "one model/provider and medium reasoning",
+      "semantic grading is bounded to this fixture and stage facts",
+      "no schema adoption or generalization"
+    ]
+  },
+  "acceptance": {
+    "criterion1": "scoped TDD experiment completed: 16/16 calls, 12 artifacts, 40 answers; all raw text parsed exactly; preserved prior failures/snapshots; no retry/source edit/staging.",
+    "criterion2": "Executed exactly: timeout 900 node experiments/v2-four-methods-01/runner.mjs --run; offline receipt/manifest were read only; broad validator/framework-wide pass not claimed."
+  }
+}

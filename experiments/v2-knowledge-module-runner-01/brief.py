@@ -9,11 +9,12 @@ import shutil
 import subprocess
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import worker_tools
 
-MODEL = os.environ.get("LH_BRIEF_MODEL", "openai-codex/gpt-6-luna:medium")
+MODEL = os.environ.get("LH_BRIEF_MODEL", "openai/gpt-6-luna:medium")
 TIMEOUT = int(os.environ.get("LH_BRIEF_TIMEOUT", "300"))
 PROMPT = """너는 지식 정리 담당이다. 파일을 쓰거나 고치지 않는다. 최종 응답은 정리본(markdown)만.
 
@@ -61,15 +62,40 @@ def _prompt():
     return p
 
 
+def _usage_from_message(msg):
+    usage = msg.get("usage") if isinstance(msg, dict) and isinstance(msg.get("usage"), dict) else None
+    if not usage:
+        return None
+    out = {"source": "pi-json-turn_end"}
+    for src, dst in (("input_tokens", "input_tokens"), ("prompt_tokens", "input_tokens"),
+                     ("output_tokens", "output_tokens"), ("completion_tokens", "output_tokens"),
+                     ("total_tokens", "total_tokens")):
+        if isinstance(usage.get(src), int) and dst not in out:
+            out[dst] = usage[src]
+    cost = usage.get("cost")
+    if isinstance(cost, dict):
+        value = cost.get("total")
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            out["cost_usd"] = float(value)
+    elif isinstance(cost, (int, float)) and not isinstance(cost, bool):
+        out["cost_usd"] = float(cost)
+    # Preserve provider-specific metadata without inventing missing fields.
+    out["raw_keys"] = sorted(usage.keys())
+    return out
+
+
 def pi_runner(prompt, cwd):
-    """Headless sub-agent: only the read tool, no extensions/skills/session. JSON event mode so the provider-reported
-    usage/cost of every turn is summed. Returns (final text, cost_usd)."""
+    """Headless sub-agent using the configured Pi profile.
+
+    Returns ``(final_text, usage_meta)``. Older callers that only need text still use index 0;
+    if the provider/CLI omits usage, usage_meta explicitly reports unknown rather than zero.
+    """
     import json as _json
     exe = shutil.which("pi") or "pi"
     model = os.environ.get("LH_BRIEF_MODEL", MODEL)
     r = subprocess.run([exe, "-p", "--mode", "json", "--model", model, "--tools", "read", "--no-extensions", "--no-skills",
                         "--no-session", prompt], cwd=cwd, capture_output=True, text=True, timeout=TIMEOUT)
-    text, cost = "", 0.0
+    text, usage_meta = "", {"usageKnown": False, "usage": "unknown", "profile": model}
     for line in r.stdout.splitlines():
         try:
             ev = _json.loads(line)
@@ -77,29 +103,168 @@ def pi_runner(prompt, cwd):
             continue
         if ev.get("type") == "turn_end":
             msg = ev.get("message") or {}
-            cost += float(((msg.get("usage") or {}).get("cost") or {}).get("total") or 0)
+            parsed = _usage_from_message(msg)
+            if parsed:
+                # Sum every turn: a headless run reads the file over several turns and each turn_end carries only
+                # that turn's usage (G14 cost diagnosis 2026-10-09: last-turn-only under-reported 1.2~5x).
+                prev = usage_meta.get("usage") if usage_meta.get("usageKnown") else None
+                if prev and isinstance(prev.get("cost_usd"), float) and isinstance(parsed.get("cost_usd"), float):
+                    parsed = {**parsed, "cost_usd": prev["cost_usd"] + parsed["cost_usd"], "turns": prev.get("turns", 1) + 1}
+                else:
+                    parsed = {**parsed, "turns": 1}
+                usage_meta = {"usageKnown": True, "usage": parsed, "profile": model}
             parts = [c.get("text", "") for c in msg.get("content") or [] if c.get("type") == "text"]
             if parts:
                 text = "\n".join(parts).strip()
     if r.returncode != 0 or not text:
         raise RuntimeError("brief writer failed: " + (r.stderr or "empty output")[-300:])
-    return text, round(cost, 6)
+    return text, usage_meta
 
+
+MAP_PROMPT = PROMPT + """
+MAP 단계: 이 파일은 전체 수집 문서의 일부다. 이 부분에서 작업 질문과 관련된 내용을 전부 추출한다.
+작업 대상 영역의 모든 조각을 위 다섯 절에 빠짐없이 옮긴다. 관련 없는 영역은 아무것도 쓰지 않는다.
+조건·값·순서·식별자·경로는 원문 그대로, 각 줄 끝의 [alias]도 유지한다.
+이 단계에는 길이 상한이 없다. 줄을 줄이거나 합쳐 세부를 생략하지 않는다.
+"""
+REDUCE_RULE = """
+REDUCE 단계: 파일은 모든 MAP 부분 정리본을 순서대로 합친 것이다. 끝까지 읽는다.
+작업이 가리키는 영역의 줄은 하나도 누락하지 않고 최종 정리본에 반영한다.
+이름·설명이 비슷하지만 다른 기능은 합치지 말고 기능별로 분리한다.
+"""
+
+
+def split_by_area(document, limit=30000):
+    """Pack whole areas across views; split oversized areas only between intact lines.
+
+    The repeated preamble and view/area headings count toward the limit. If even
+    one line plus its context cannot fit, fail explicitly rather than truncate it.
+    Short documents are returned byte-for-byte, without parsing or reordering.
+    """
+    if limit <= 0:
+        raise ValueError("LH_BRIEF_PART_CHARS must be positive")
+    if len(document) <= limit:
+        return [document]
+    header, areas = [], {}
+    view = area = None
+    for line in document.splitlines(keepends=True):
+        if line.startswith("## "):
+            view, area = line, None
+        elif line.startswith("### 영역 ") and view is not None:
+            area = line
+            areas.setdefault(area, [])
+        elif view is None:
+            header.append(line)
+        elif line.strip():
+            if area is None:
+                raise ValueError("collection line outside an area")
+            areas[area].append((view, line))
+    preamble = "".join(header)
+    if not areas or not any(line.startswith("영역 목록: ") for line in header):
+        raise ValueError("collection missing area structure")
+
+    def render(area, rows):
+        result, previous = [], None
+        for view, line in rows:
+            if view != previous:
+                result.extend((view, "\n", area))
+                previous = view
+            result.append(line)
+        return "".join(result) + "\n"
+
+    blocks = []
+    for area, rows in areas.items():
+        whole = render(area, rows)
+        if len(preamble) + len(whole) <= limit:
+            blocks.append(whole)
+            continue
+        chunk = []
+        for row in rows:
+            if chunk and len(preamble) + len(render(area, chunk + [row])) > limit:
+                blocks.append(render(area, chunk))
+                chunk = []
+            if len(preamble) + len(render(area, [row])) > limit:
+                raise ValueError("fragment line and repeated headers exceed LH_BRIEF_PART_CHARS")
+            chunk.append(row)
+        if chunk:
+            blocks.append(render(area, chunk))
+    parts, current = [], preamble
+    for block in blocks:
+        if current != preamble and len(current) + len(block) > limit:
+            parts.append(current)
+            current = preamble
+        current += block
+    if current != preamble:
+        parts.append(current)
+    return parts or [document]
+
+
+def _writer_result(got):
+    text, cost = got if isinstance(got, tuple) else (got, None)
+    if isinstance(cost, dict):
+        usage = cost.get("usage") if isinstance(cost.get("usage"), dict) else {}
+        cost = usage.get("cost_usd") if isinstance(usage.get("cost_usd"), (int, float)) else None
+    return text, cost
+
+
+def _sum_costs(costs):
+    return None if any(cost is None for cost in costs) else sum(costs)
+
+
+def _map_reduce(parts, directory, question, change, runner):
+    parallel = int(os.environ.get("LH_BRIEF_PARALLEL", "4"))
+    if parallel <= 0:
+        raise ValueError("LH_BRIEF_PARALLEL must be positive")
+
+    def write_private(path, text):
+        # Create private, rather than chmod after exposing the content.
+        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as stream:
+            stream.write(text)
+
+    def call(template, path):
+        prompt = template.replace("{QUESTION}", question.strip()).replace("{FILE}", str(path))
+        prompt = prompt.replace("{CHANGE}", f"하려는 변경: {change.strip()}" if change else "")
+        return _writer_result(runner(prompt, str(directory)))
+
+    def one(item):
+        index, part = item
+        path = directory / f"part-{index + 1}.md"
+        write_private(path, part)
+        return call(MAP_PROMPT, path)
+
+    # Executor shutdown waits for all readers before the caller's finally cleans up.
+    # Any failed map propagates: reduction must never silently omit a part.
+    with ThreadPoolExecutor(max_workers=parallel) as executor:
+        notes = list(executor.map(one, enumerate(parts)))
+    merged = directory / "partials.md"
+    write_private(merged, "\n\n".join(f"# 부분 정리 {i + 1}\n{text}" for i, (text, _) in enumerate(notes)))
+    text, reduce_cost = call(_prompt() + REDUCE_RULE, merged)
+    map_cost = _sum_costs([cost for _, cost in notes])
+    return text, _sum_costs([map_cost, reduce_cost]), map_cost, reduce_cost
 
 def brief(dsn, host, question, queries, ask, change=None, runner=pi_runner):
     t0 = time.time()
     doc, stats = worker_tools.collect_wide(dsn, host, question, queries, ask, change=change)
     t1 = time.time()
+    mapreduce = os.environ.get("LH_BRIEF_MAPREDUCE") == "1"
+    parts = split_by_area(doc, int(os.environ.get("LH_BRIEF_PART_CHARS", "30000"))) if mapreduce else [doc]
+    map_cost = reduce_cost = 0.0
     d = Path(tempfile.mkdtemp(prefix="lh-brief-"))
     try:
         os.chmod(d, 0o700)
         f = d / "knowledge.md"
         f.write_text(doc)
         os.chmod(f, 0o600)
-        got = runner(_prompt().replace("{QUESTION}", question.strip()).replace("{FILE}", str(f))
-                     .replace("{CHANGE}", f"하려는 변경: {change.strip()}" if change else ""), str(d))
-        text, cost = got if isinstance(got, tuple) else (got, None)
+        if len(parts) > 1:
+            text, cost, map_cost, reduce_cost = _map_reduce(parts, d, question, change, runner)
+        else:
+            got = runner(_prompt().replace("{QUESTION}", question.strip()).replace("{FILE}", str(f))
+                         .replace("{CHANGE}", f"하려는 변경: {change.strip()}" if change else ""), str(d))
+            text, cost = _writer_result(got)
     finally:
         shutil.rmtree(d, ignore_errors=True)
-    return {"brief": text, **stats, "collected_chars": len(doc), "brief_chars": len(text), "writer_cost_usd": cost,
-            "collect_sec": round(t1 - t0, 1), "write_sec": round(time.time() - t1, 1)}
+    result = {"brief": text, **stats, "collected_chars": len(doc), "brief_chars": len(text), "writer_cost_usd": cost,
+              "collect_sec": round(t1 - t0, 1), "write_sec": round(time.time() - t1, 1)}
+    if mapreduce:
+        result.update(map_parts=len(parts), map_cost_usd=map_cost, reduce_cost_usd=reduce_cost)
+    return result
