@@ -146,6 +146,15 @@ User confirmation: "추천대로 해보자" after run26 showed the domain-name s
 - Upper-grouping candidates are only collected in stage reports for now (`stagewise.run_place` → `umbrella_candidates`); a stored upper layer is a later organizing-role decision.
 - Implemented: `scale-04/place_write.py#_place_identity_legacy` (trace `umbrella_candidate`, `umbrella_child_checks`, `umbrella_child`), `scale-04/stagewise.py#summary/#run_place`, `scale-04/active_worker.py#PROMPTS[domain-name]` (`active-worker-prompt/7`). Protected by `scale-04/test_umbrella_offline.py`.
 
+## Task387 user-confirmed: covers and uses are judged separately (2026-11-07)
+
+User confirmation: "좋아 진행해 해줘봐" (decision 1 of the run28 review: overlap was the largest HOLD cause, 27 of 57).
+
+- The overlap check keeps asking whether the proposal covers an existing domain (`DOMAIN_OVERLAP_QUESTION`, ≥ .3). For every covered candidate a separate question asks whether that existing domain only USES the proposal's shared feature/component (`DOMAIN_USES_QUESTION`).
+- uses ≥ .7 → not covered: recorded as a context-map "uses" link candidate (trace `context_map_uses`); the proposal may then be created as a shared-kernel domain if every other rule passes. uses < .7 → still covered → Task385 umbrella flow (upper-grouping candidate + owning child, else HOLD).
+- Neutral fixed examples: 디자인시스템(공통 Button·Modal) with existing 물류 → uses; 운영(배송·재고·인사) with existing 물류 → covers.
+- Implemented in `experiments/v2-knowledge-module-runner-01/scale-04/place_write.py#DOMAIN_USES_QUESTION/#_place_identity_legacy` and `scale-04/stagewise.py#summary` (`uses`). Protected by `scale-04/test_umbrella_offline.py#test_shared_kernel_that_is_only_used_is_created_with_a_uses_link`.
+
 ## Implementation map
 - `experiments/v2-knowledge-module-runner-01/knowledge_forms.py#declaration/#identity/#source_owner/#canonical_source/#read` — closed form, stable identity, source-owner evidence and logical canonical read.
 - `experiments/v2-knowledge-module-runner-01/scale-04/place_write.py#place_identity/#validate_fact` — form-specific source admission and original clause/antecedent provenance.
