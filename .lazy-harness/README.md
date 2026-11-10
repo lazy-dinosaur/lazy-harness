@@ -52,7 +52,7 @@ curl -fsSL https://raw.githubusercontent.com/lazy-dinosaur/lazy-harness/main/ins
 - OMP uses the same package core as an Experimental integration with separate wrapper UX.
 - Active Jcode adapter, hooks, trust, prompt transport, and launcher integration are decommissioned by ADR 0059; historical records remain searchable.
 - Canonical policy and lifecycle meaning remain owned by `.lazy-harness`.
-## 59 ADRs
+## 60 ADRs
 
 Runtime support authority is ADR 0059; earlier Jcode decisions remain retained history.
 
