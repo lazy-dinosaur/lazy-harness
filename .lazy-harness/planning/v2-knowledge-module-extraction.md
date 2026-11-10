@@ -101,6 +101,12 @@ Recorded in the new repository's `MIGRATION.md` (commit 7b63eba):
 
 - Step 4.7 (user "계속"): PR #13 (`eval-split-tests`, `ab16138`, stacked on #12) split the six mixed test files per test case — 23 experiment-runner cases (incl. the known xfail) → `packages/eval/tests/*_eval_offline.py` reusing the core case setUp/helpers (no double collection; the runner's own `HERE` patched only where needed); process-wide offline guards → `packages/core/tests/offline_guard.py` (importing `test_offline` used to drag the runner in); synthetic-input helper → `packages/eval/tests/eval_fixtures.py`; core tests patch `generation.HERE` instead of the runner's. Core `conftest.py` no longer adds `packages/eval`; `test_boundaries.py` also checks core tests import no eval module. Tests: core 138 passed, hosts/pi 1 passed / 1 skipped, eval 23 passed / 1 xfailed (total = before + 1 new boundary test). Issue #6 steps 1–7 all done (PRs #7–#13, all draft, not merged).
 
+## Merge (2026-11-07, user "추천대로 가줘")
+
+- Pre-merge review on a clean worktree of the top branch: tests green, no host strings, but four run-state files (`packages/core/src/state/*`, synthetic test outputs written when `generation.HERE` still pointed at `src`, committed by `git add -A` in `df34a79`) were tracked; removed in `9889f84` with ignore rules `packages/*/src/state/` and `packages/*/tests/state/`; tests no longer write there.
+- PRs merged bottom-up into `master` with merge commits, retargeting each base to `master` first: #4, #3, #5, #7, #8, #9, #10, #11, #12, #13 → `master` `d60e137`; 0 open PRs. Clean-worktree check of `master`: core 138 passed, hosts/pi 1 passed / 1 skipped, eval 23 passed / 1 xfailed; no host strings; no tracked state files. Issue #6 closed (completed); issue #1 P0 checked with a summary comment. Feature branches kept (not deleted). The intermediate merge history still contains the removed synthetic state files (neutral test data).
+- Next options: P1 (remaining stage verification from the new repository; needs the host manifest and inputs outside the repository), P4 (port contracts), or the thin lazy-harness consumer.
+
 ## Target layout (same shape as monitoring)
 
 | Path | Owns | From |
