@@ -157,6 +157,8 @@ Recorded in the new repository's `MIGRATION.md` (commit 7b63eba):
 
 - PR #26 merged after clean-worktree review (`master` `fb17d59`; user "추천대로 가줘"). The proposed S003 re-measure was NOT started: SSOT `paid-run-cash-caps` requires run cap ≥ expected spend + the largest single-call reservation (3-question Jev call 0.0347); S003 expected ≈$0.037 (+ the new shared-component question) → cap ≥ ≈$0.072, but only ≈$0.048 remains under the absolute 1.00 (cumulative ≈0.952 estimated). A $0.045 cap would stop after ≈$0.010 of spend (partial run). Decision pending with the user: raise the absolute ceiling, run a partial S003, or wait.
 
+- S003 re-measure `p1-s003-paid-2` (approval 014aab1b, absolute raised to ≈1.10): stopped by the run cash cap after 20/33 units (measured $0.045390, accounting fix confirmed). On those 20 units HOLD 14 (`p1-s003-paid-1` 7, run30 11). The shared-component check ran on every new-domain proposal but **never reached the 0.7 re-ask threshold**: `환자관리` .52, `진료` .34/.50/.33, `프론트엔드` .31 — so no re-ask happened and no shared-kernel name appeared. The autocomplete units were instead held mainly by the catch-all guard (overlap ≥ .5 with `예약`/`진료기록`, e.g. `진료` covers `예약` .66, `진료기록` .54; umbrella candidate with no owning child) — they are no longer wrongly placed into `환자관리`, but nothing places them. Placed: `예약 / Appointment 헤더 검색` 1, `예약 / 취소 예약 모달` 4 (stable across runs), `예약 / 환자*` 1 (questionable). Review for the user: the shared-component question is too weak at .7 on real data (scores cluster .3–.5); options: lower/calibrate the threshold on recorded cases, reword the question, or leave shared UI to the P3 organizer; and the remaining 13 units.
+
 ## Target layout (same shape as monitoring)
 
 | Path | Owns | From |
