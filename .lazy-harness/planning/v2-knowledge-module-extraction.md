@@ -121,6 +121,12 @@ Recorded in the new repository's `MIGRATION.md` (commit 7b63eba):
 
 - P4 merge (user "추천대로 진행해줘"): pre-merge review of the top branch on a clean worktree — all suites green, no host strings, no tracked state/result files, nothing left untracked after tests. PRs #15–#19 merged bottom-up into `master` with merge commits (each base retargeted to `master` first) → `master` `b3fb737`; 0 open PRs. Clean-worktree check of `master`: core 147, hosts/pi 7 + Node 1 / 1 skipped, hosts/jev 3, hosts/embed 3, eval 23 / 1 xfailed. Issue #14 closed (completed); issue #1 P4 checked with a summary comment. Remaining phases of #1: P1 (stage re-measurement, paid), P2 (naming), P3 (organizing role), P5 (production acceptance); plus the thin lazy-harness consumer (orchestration-layer port implementations, checked with `port_conformance`).
 
+## P2 — naming instability analysis (2026-11-07, user "좋아 쭉 진행해줘", cost 0)
+
+- Sub-issue https://github.com/lazy-dinosaur/lazy-harness-knowledge/issues/20 (under #1). Data: run28–30 stage-2 reports (g16 `.local`), 45 domain-name proposals: 42 Korean, 3 English (`Onboarding` ×3, one created in run30 although the catalog is all-Korean). Same concept, many names inside one run: R01 activation/installation → `온보딩` ×5, `Onboarding` ×3, `단말관리` ×3, `기기관리` ×2, `병원단말관리`, `단말운영`, `설치`; S003 patient context → `환자관리` ×9 (created once), `진료` ×4, `진료운영` ×3.
+- Existing but unused remedy: `Ports.area_naming_context` (Task363-N opt-in, never live-proven) gives the naming worker `catalog_names` and holds a new area whose script differs from a single-script catalog (`area_language_error` → `E_AREA_LANGUAGE`); live runs had it off, so the naming packet never saw existing names.
+- Decision pending with the user (option gate): (A) turn the opt-in on by default and, instead of holding on a language mismatch, re-ask naming once with the catalog language; (B) turn it on as is (mismatch → HOLD); (C) other. Either way the real effect needs a paid re-measurement (P1).
+
 ## Target layout (same shape as monitoring)
 
 | Path | Owns | From |
