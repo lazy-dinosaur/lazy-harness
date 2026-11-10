@@ -107,6 +107,11 @@ Recorded in the new repository's `MIGRATION.md` (commit 7b63eba):
 - PRs merged bottom-up into `master` with merge commits, retargeting each base to `master` first: #4, #3, #5, #7, #8, #9, #10, #11, #12, #13 → `master` `d60e137`; 0 open PRs. Clean-worktree check of `master`: core 138 passed, hosts/pi 1 passed / 1 skipped, eval 23 passed / 1 xfailed; no host strings; no tracked state files. Issue #6 closed (completed); issue #1 P0 checked with a summary comment. Feature branches kept (not deleted). The intermediate merge history still contains the removed synthetic state files (neutral test data).
 - Next options: P1 (remaining stage verification from the new repository; needs the host manifest and inputs outside the repository), P4 (port contracts), or the thin lazy-harness consumer.
 
+## P4 — port contracts (2026-11-07, user "좋아 쭉 진해앻줘")
+
+- Chosen next because it is cost-free and unblocks both the thin lazy-harness consumer and the removal of the core tests' test-only `hosts/pi` path; P1 needs paid runs and a separate approval. Sub-issue https://github.com/lazy-dinosaur/lazy-harness-knowledge/issues/14 (under #1): (1) `ports.py` contracts + conformance tests, (2) remove the core tests' test-only hosts/pi path, (3) behaviour-level conformance (call writer/worker through fake transports, check results and `paid` charging), (4) decide whether the default Jev judgement implementation (`active_judgements`, direct HTTP) moves to a host so the composition layer can supply judgement.
+- Step 1: PR #15 (branch `p4-port-contracts`, `f6496c3`, base `master`): `packages/core/src/ports.py` defines `model`, `encode`, `choose`, `ask`, `writer`/`worker` (`RolePort`) and the host factories, plus `check_choice`, `check_ask`, `check_vectors`, `check_role_result`, `conforms`; `place_write.probabilities`/`score` now call the shared checks (same rules and messages). Tests: core 144 (6 new contract tests), hosts/pi 3 passed / 1 skipped (2 new Pi factory conformance tests), eval 23 / 1 xfailed. Limit: Pi factory conformance is shape-level (`RolePort` callable) only — behaviour-level is step 3.
+
 ## Target layout (same shape as monitoring)
 
 | Path | Owns | From |
