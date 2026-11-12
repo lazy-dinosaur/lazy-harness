@@ -136,6 +136,17 @@ User confirmation: "1대로 가자" (direction 1) after the discussion of umbrel
 - Operation follows our rules where DDD is silent: automatic create/merge/split/retire, knowledge kinds beyond entity facts (decision, rationale, procedure, constraint, term), retrieval, duplicate prevention (`is_new`), history, source provenance.
 - Mechanism: the existing vector top-K + Jev(+none) choose-or-create engine is reused for each new use (upper grouping, context-map links, merge candidates), but every use needs its own question, calibration examples and code safeguards (verbatim checks, provenance, no-replay, budgets); order dependence is corrected later by the organizing role.
 
+## Upper-grouping creation, user-accepted design A (2026-11-07)
+
+User direction: "이게 자연스럽게 가야하잔아 … 도메인이 만들어지면 자연스레 상위항목을 자동으로 만들어서 넣고 다음에 들어오는것도 봐서 포괄 가능하면 이미있던걸 수정하던 아니면 그냥 포함하던". The agent proposed a variant (to avoid order dependence, one-member groupings and ever-widening catch-all names); the user accepted it with "우선 추천대로 한번 해보자" (design wording is the agent's, accepted by the user).
+
+- Attach at once: when a new domain is created, ask whether it belongs to an existing grouping (≥ .7, unmeasured) and link it; otherwise it stays ungrouped.
+- Create from two: a grouping is created only when the new domain and one or more ungrouped domains belong to one higher classification (≥ .7); never a one-member grouping. The `group-name` worker proposes the name; code rejects a name equal to a domain or grouping, a multi-concept name, or a different catalog script.
+- Create from an umbrella: a new-domain proposal that covers two or more existing domains (Task385) becomes a grouping over them; covering one domain stays a candidate only.
+- No revision on arrival: renaming, widening, merging and splitting groupings is the organizing role's (P3) batch work with all members in view.
+- Storage: link only (domain → grouping), one grouping per domain; knowledge is never moved or copied. Today the links live in stage reports and snapshots (`groupings_after`, snapshot `groupings`); a DB table does not exist yet.
+- Implemented in `lazy-harness-knowledge` PR #33 (`packages/core/src/upper_grouping.py`, `stagewise.run_place(upper_grouping=True)`, `active_worker` role `group-name`, prompt `/12`); protected by `packages/core/tests/test_upper_grouping_offline.py`.
+
 ## Task385 user-confirmed: umbrella proposals become upper groupings (2026-11-07)
 
 User confirmation: "추천대로 해보자" after run26 showed the domain-name step proposing umbrella names (진료, 의료, 환자관리, 병원운영, ...) that the Task382 overlap check correctly blocked, leaving 13 units held.
