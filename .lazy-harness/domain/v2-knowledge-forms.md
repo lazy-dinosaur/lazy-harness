@@ -145,6 +145,16 @@ User statement: "내가 원하는건 빠르게 jev 와 luna 를 활용해서 모
 - New classifications appear when enough material has accumulated (warrant), and every layer (upper grouping, domain, subject) carries a description that vector search can hit.
 - Open (not decided by the user): whether any periodic reorganization remains at all; the agent's reading is that only findability-critical repairs (the same target split across homes, structural merge/split) would need it.
 
+## New-domain warrant at write time, user-accepted option A1 (2026-11-07)
+
+Context: in `p2-onehome-3`/`3b` the worker proposed a fitting new domain for most D15 (staff phone identity) units (`계정` ≈14, `인사` ≈9), but a weakly related existing domain (`온보딩`, coverage .33–.65) put each proposal in the coverage band and held it; proposals never accumulated. User question "a 로 하면 … 로직이 나중에 돌께 하나 더 생기는거 아니야?" and "내가 세운 기획에 따르면" → the agent compared the options with the recorded principles (write-time, warrant, no catch-all/duplicates, findability, HOLD over a wrong place) and recommended A1; the user accepted with "추천대로 가봐 그러면".
+
+- A unit held only because an existing domain partly covers its new-domain proposal (coverage .3–.7) records that proposal.
+- When a second unit proposes the same name (exact, normalized), the domain is created at that save and every unit that proposed it is placed into it in the same step. No separate later job, no periodic batch.
+- Same pattern as the upper-grouping rule one layer up (create from two, earlier member included).
+- Known limit: different names for one concept (e.g. `계정` vs `인사`) do not accumulate; near-synonym merging is a later decision.
+- Implemented in `lazy-harness-knowledge` https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/38 (`stagewise.run_place(warrant=True)`, `place_write` trace `proposal`); protected by `packages/core/tests/test_warrant_offline.py`.
+
 ## Upper-grouping creation, user-accepted design A (2026-11-07)
 
 User direction: "이게 자연스럽게 가야하잔아 … 도메인이 만들어지면 자연스레 상위항목을 자동으로 만들어서 넣고 다음에 들어오는것도 봐서 포괄 가능하면 이미있던걸 수정하던 아니면 그냥 포함하던". The agent proposed a variant (to avoid order dependence, one-member groupings and ever-widening catch-all names); the user accepted it with "우선 추천대로 한번 해보자" (design wording is the agent's, accepted by the user).
