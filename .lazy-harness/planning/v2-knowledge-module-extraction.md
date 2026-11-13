@@ -227,6 +227,8 @@ Recorded in the new repository's `MIGRATION.md` (commit 7b63eba):
 
 - Warrant implemented (option A1, DDD `v2-knowledge-forms.md`): https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/38 (branch `warrant`, merged after a clean-worktree review, knowledge `503da54`). Off by default (`run_place(warrant=False)`, plan key `warrant`). Tests `test_warrant_offline.py` (3). Suites: core 188, hosts/pi 7 + Node 1/1 skipped, eval 35/1 xfailed, hosts/jev 3, hosts/embed 3. Not re-measured; ≈$0.06 left under 2.10 (≈$0.025 spendable per run after the 0.0347 reservation). Note: the session's edit-anchor pool ran out during this step; records were appended with a small script instead of the anchored insert tool.
 
+- `p2-warrant-1` (knowledge `503da54`, D15 r1 from the end-of-R01 snapshot, second pass + upper grouping + one_home + warrant): 23 units, **placed 22, HOLD 1**, $0.0175, 216 s. The warrant fired at unit #5 (second `계정` proposal): `계정` was created and the earlier holder #2 joined it in the same step; later `User` units (#7–#22) then found `계정` by normal placement, and the second pass placed #0/#3/#4 there. Result: `계정 / 사용자` 21 units, the D15 home that earlier runs never formed (previous runs: 15/19 and 12/16 HOLD). Remaining: #1, the first `User` unit, went to `온보딩 / User` before `계정` existed (placed, not held, so neither the warrant nor the second pass revisits it) → `User` split 온보딩 1 / 계정 21; #6 `hospital` HOLD (coverage band). Upper grouping: none. Cost per unit ≈$0.00076 here (vs ≈$0.0017 in `p2-domain-place-1`).
+
 ## Target layout (same shape as monitoring)
 
 | Path | Owns | From |
