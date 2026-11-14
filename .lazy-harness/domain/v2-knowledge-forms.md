@@ -145,6 +145,15 @@ User statement: "내가 원하는건 빠르게 jev 와 luna 를 활용해서 모
 - New classifications appear when enough material has accumulated (warrant), and every layer (upper grouping, domain, subject) carries a description that vector search can hit.
 - Open (not decided by the user): whether any periodic reorganization remains at all; the agent's reading is that only findability-critical repairs (the same target split across homes, structural merge/split) would need it.
 
+## User requirement: descriptions are updated and managed as knowledge accumulates (2026-11-07)
+
+User statement (after the agent showed that domain descriptions are written once from the first creating unit and never refreshed, e.g. `온보딩` described as service adoption while its units are R01 activation-code entry, and the user's meaning of 온보딩 is "사용자들 처음 사용할때의 튜토리얼과 같은 로직"): "이게 제대로 되야 하는데 업데이트 및 관리가 되야하는거잔아 그지?".
+
+- Every layer's description (upper grouping, domain, subject) must follow what has actually accumulated in it, because placement, overlap, membership and grouping judgements read names and descriptions.
+- Updating stays write-time (no separate compile/batch step), per the user direction above.
+- Open, to be designed with the user: trigger (when a description is rewritten), inputs (members, sample units), guards (grounded in member content, no widening into a catch-all, history kept, vector re-embedded), and whether past placements are revisited when a description changes (default: no redistribution).
+- Implementation hint: the `describe` worker role exists in `lazy-harness-knowledge` (`active_worker.PROMPTS['describe']`) but is not wired into the stage runner.
+
 ## New-domain warrant at write time, user-accepted option A1 (2026-11-07)
 
 Context: in `p2-onehome-3`/`3b` the worker proposed a fitting new domain for most D15 (staff phone identity) units (`계정` ≈14, `인사` ≈9), but a weakly related existing domain (`온보딩`, coverage .33–.65) put each proposal in the coverage band and held it; proposals never accumulated. User question "a 로 하면 … 로직이 나중에 돌께 하나 더 생기는거 아니야?" and "내가 세운 기획에 따르면" → the agent compared the options with the recorded principles (write-time, warrant, no catch-all/duplicates, findability, HOLD over a wrong place) and recommended A1; the user accepted with "추천대로 가봐 그러면".
