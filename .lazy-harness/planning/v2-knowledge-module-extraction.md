@@ -280,6 +280,8 @@ Recorded in the new repository's `MIGRATION.md` (commit 7b63eba):
 
 - DDD2 calibration re-check (stage 3 C §3, criterion sha b2f3187a… unchanged): **51/56** (history: offline 54, fresh 52, probe-3 53 / 52). Misses: `권한 grant 데이터` gold .43 (was .55 / .51 / .49 — the known flip), `직원 비공개 권한` not-gold .65 (.64), `AI응대` gold .19 (.18, a stable miss), `CRM 시나리오 관리` not-gold .56 (.46), `채팅방 음소거` not-gold .50 (.48). Three of the five sit within ±.07 of the .5 cut; two are stable misses. Reading: run-to-run noise around the cut, not a criterion change; the 54/56 record is the offline historical figure. Whether this counts as "criterion maintained" is the user's call.
 
+- DDD2 treated as **maintained** (user "a", 2026-11-14) on the 51/56 re-check (three misses within ±.07 of the cut, two stable misses). Stage-3 re-measure `p2-s3-1`: eight documents on `stage3-approved-2.json` with PR #47; checks = stage-2 criteria (C §2) + the seven expected homes in `stage3-expected-homes.json` + no false `E_SUBJECT_NAME_TAKEN` holds.
+
 ## Target layout (same shape as monitoring)
 
 | Path | Owns | From |
