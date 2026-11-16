@@ -282,6 +282,8 @@ Recorded in the new repository's `MIGRATION.md` (commit 7b63eba):
 
 - DDD2 treated as **maintained** (user "a", 2026-11-14) on the 51/56 re-check (three misses within ±.07 of the cut, two stable misses). Stage-3 re-measure `p2-s3-1`: eight documents on `stage3-approved-2.json` with PR #47; checks = stage-2 criteria (C §2) + the seven expected homes in `stage3-expected-homes.json` + no false `E_SUBJECT_NAME_TAKEN` holds.
 
+- Stage-3 eight-document re-measure (`p2-s3-1` + `p2-s3-1b` on `stage3-approved-2.json`, knowledge `a8c9b93`; expected = the stage-2 passing placements mapped through the stage-3 judgement): same domain 212/212 (100%), same subject 210/212 (99.1%), new domains 0, splits 0, subjects 50 → 51; approved-catalog exact-name homes 114 (all documents now, PR #46), code-like 29, normal 84. Expected homes 9/11 rows: misses D05 `customer response` → `고객 › 외부 채널 세션` (same as `p2-warm-5`; expected `고객응대 세션`) and D13 `Unit configuration` held by `E_SUBJECT_NAME_TAKEN` (the guard stopped a fourth `병원`, but the unit did not reach `설정 › 공급 단위`) — the only PR #47 hold, not a false one. New subject `직원연락 › NotificationWatcher` (D09 `NotificationWatcher.ts`, was `개인 호출`). HOLD 12 (reference 10; placed → HOLD 5: D03 ×3, D05, D13; mostly subject-step "DDD failed after one target re-extraction" and domain coverage). Cost $0.0935 for 227 units. Stage-3 pass pending the user's decision.
+
 ## Target layout (same shape as monitoring)
 
 | Path | Owns | From |
