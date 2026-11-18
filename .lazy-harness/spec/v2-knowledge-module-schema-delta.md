@@ -2719,3 +2719,21 @@ Task380 extraction split stays verbatim (user "응 추천대로 가줘", `active
 - `experiments/v2-knowledge-module-runner-01/code_consistency_review.py` — `CodeConsistencyPolicy`, `build_request`, `review`, `OUTCOME`.
 - `.local/.../task306-actual-coverage-01/roles11.py` — `semantic_hold`, `host_commit`, `code_check`, `CODE_CHECKS`, plan field `code_check`/`host_code_root`.
 - Protection: `test_code_consistency_offline.py` (4).
+
+## Stage-4 writer rules (prompt/10) — actor kept, one item, force kept, code values kept
+
+User-confirmed ("a", 2026-11-14) after `p2-s4-1` (R01 / D09): 20 of 47 first drafts failed the source-modality fidelity review, and the cost-0 side-by-side read showed real writer errors, not judge false positives. `writer_worker.SYSTEM` gains four rules and `PROMPT_VERSION` becomes `unit-writer-prompt/10` (the writer BINDING moves):
+
+- **Actor kept**: `chosen_subject.name` still appears verbatim, but the subject does not become the performer of an obligation the source gives to the implementer, code, a component or a user; it is written as the object ("A는 B와 구별되어야 한다", not "A는 B를 구별해야 한다").
+- **One item only**: only conditions/exclusions that govern THIS unit; no merging of other items, table cells or sections, no AND-bundling of separate rules; a table-cell fragment states that cell's claim only.
+- **Force kept**: file/component role lines ("`path` — …") and behaviour descriptions stay descriptive; no invented "해야 한다".
+- **Code values kept**: identifiers, file paths, API paths and values in the unit content stay verbatim in the fact, even when the subject name replaces the target expression.
+
+Unchanged: subject verbatim, source technical terms untranslated (Task355). The fallback `place_write.WRITE_TASK` (used only without a writer port) was not changed.
+
+### Implementation map
+
+- Code: `lazy-dinosaur/lazy-harness-knowledge` PR #51 (merged, `7e5d607`), `packages/core/src/writer_worker.py#SYSTEM` / `#PROMPT_VERSION` / `#BINDING`.
+- Tests: `packages/core/tests/test_writer_rules_stage4_offline.py` (version and binding, the four rule markers, existing rules kept).
+- Evidence: `.local/knowledge-state/runs/p2-s4-1/stage4-write-{R01,D09}.json` (before); measurement run `p2-s4-2` (after).
+- Related: planning `v2-knowledge-module-extraction.md` (stage-4 analysis), stagewise plan C §4.
