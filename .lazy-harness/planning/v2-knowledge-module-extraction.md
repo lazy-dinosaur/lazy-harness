@@ -302,6 +302,8 @@ Recorded in the new repository's `MIGRATION.md` (commit 7b63eba):
 
 - Modality verdict advisory + decision-item rule (user "a"): https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/52 (merged, `240fb92`) — `source_modality.advise` returns the verdict as a note (receipt version/binding still checked), `validate_fact(modality_advice=)`, `stagewise.run_ground(modality_veto=False)` default advisory with a per-row `modality_advice`; writer `[결정 항목]` rule, `unit-writer-prompt/11`. Suites core 222, hosts/pi 7 + Node 2/1 skipped, eval 39/1 xfailed, hosts/jev 3, hosts/embed 3. Canonical contract: SDD `v2-knowledge-module-schema-delta.md` section "Stage-5 modality verdict advisory". Next: wire stage 5 (`run_ground`) into the stage runner (cost 0), then rewrite R01 / D09 under prompt/11 and run stage 5 — the absolute ceiling (≈$0.037 left) needs raising first.
 
+- Stage 5 wired into the runner (user "a"): https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/53 (merged, `e8cb0d0`) — plan `stage: "ground"` with `extracts` / `places` / `writes` and `place_approval` / `write_approval`; unapproved reports are passed with those references, `run_ground` (modality advisory, PR #52) runs per record, `stage5-ground-<id>.json` saved, scratch source home removed (`.gitignore` `packages/core/src/stagewise-home-*/`). `test_stage_run_ground_offline.py` 2; suites core 222, hosts/pi 7 + Node 2/1 skipped, eval 41/1 xfailed, hosts/jev 3, hosts/embed 3. Then `p2-s4-3`: R01 / D09 rewritten under prompt/11 (absolute ceiling 3.55); stage 5 runs only after the user passes that write report (principle 1).
+
 ## Target layout (same shape as monitoring)
 
 | Path | Owns | From |
