@@ -2749,3 +2749,17 @@ Writer rule `[결정 항목]` (`unit-writer-prompt/11`): items of a selected dir
 - Code: `lazy-dinosaur/lazy-harness-knowledge` https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/52 (merged, `240fb92`): `packages/core/src/source_modality.py#advise` (new, next to `#require`), `packages/core/src/place_write.py#validate_fact` (`modality_advice=`), `packages/core/src/stagewise.py#run_ground` (`modality_veto=False`, row `modality_advice`), `packages/core/src/writer_worker.py#SYSTEM` / `#PROMPT_VERSION`.
 - Tests: `packages/core/tests/test_modality_advisory_offline.py`, `packages/core/tests/test_writer_rules_stage4_offline.py`.
 - Evidence: `.local/knowledge-state/review/stage4-r01-parent-labels.json`; runs `p2-s4-1`, `p2-s4-2`.
+
+## Stage-5 form fixes — document decisions keep stated reasons only, prose parentheses, code values
+
+User-confirmed ("a", 2026-11-14) after `p2-s5-1`:
+
+- `E_WHY` ("decision needs why", `runner.lint_fact`) does not apply to a decision whose `evidence_source` is `official_doc`: a decision taken from a source document keeps only the reason the document states (writer rule "없는 이유를 만들지 않는다"); conversation-derived decisions still need their stated reason.
+- `fact_form`: a parenthesis pair that encloses no operator (outside `code`) is leaf text, not grouping; unbalanced grouping parentheses still fail.
+- Stage 5 (`stagewise.run_ground`): before Q1/Q2, every backtick `code` value of the unit content must appear in the sentence, else `E_CODE_VALUE_MISSING` (one rewrite, then HOLD); no model call.
+
+### Implementation map
+
+- Code: `lazy-dinosaur/lazy-harness-knowledge` PR #54 (merged, `3e24b8a`): `packages/core/src/runner.py#lint_fact`, `packages/core/src/fact_form.py#_prose_spans` / `#_tokens`, `packages/core/src/stagewise.py#run_ground`.
+- Tests: `packages/core/tests/test_stage5_form_fixes_offline.py`.
+- Evidence: run `p2-s5-1` (R01 #10, #18–#21); Parent labels `.local/knowledge-state/review/stage4-p2-s4-3-parent-labels.json`.

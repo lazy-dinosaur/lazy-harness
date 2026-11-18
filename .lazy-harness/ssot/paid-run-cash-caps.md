@@ -129,6 +129,8 @@ Rule placement option 1 ("추천대로 해보자 우선", 2026-11-04): promote t
 - Run `p2-s4-3` outcome: **completed** R01 / D09 stage 4 under prompt/11, measured $0.014469378 (0 unknown-cost, 0 uncertain); sdk 50 (subscription), jev_http 150; 543 s. Cumulative ≈3.462754838 + 0.014469378 = **≈3.477224** of 3.55.
 - Run `p2-s5-1` (user "짉 진행해야지", 2026-11-14): stage 5 (whole-document Q1/Q2, one rewrite per failing unit, modality advisory) on the `p2-s4-3` write reports for R01 / D09. Expected ≈$0.015, run cash cap **$0.055** (Jev reserve 0.0347 inside). Prior ≈3.477224216 → at most ≈3.532 of 3.55.
 - Run `p2-s5-1` outcome: **completed** stage 5 R01 / D09, measured $0.009228324 (0 unknown-cost, 0 uncertain); sdk 6 (rewrites), jev_http 118; 128 s. Cumulative ≈3.477224216 + 0.009228324 = **≈3.486453** of 3.55 (≈$0.064 left).
+- Stage-4 targeted-question probe (user "a", 2026-11-14, part of option A ≈$0.005): `.local/stagewise/stage4_targeted_probe.py`, direct Jev (`digest_driver._jev_judge`, outside the runner ledger), the 49 `p2-s4-3` R01 / D09 sentences × 2 questions (actor shift, imported condition) in pages of 10 = 5 calls. Expected ≈$0.002–0.005. Prior ≈3.48645254 → ≈3.49 of 3.55.
+- Targeted-question probe outcome: 5 calls, measured $0.001074 (outside the runner ledger). Cumulative ≈3.48645254 + 0.001074 = **≈3.487527** of 3.55 (≈$0.062 left).
 - Rule: paid-run cash cap >= expected spend + largest single-call reservation (multi-question Jev = questions x per-question quote).
 - Scope: host-project (this repo's paid experiment runners).
 - Primary record: this SSOT; operating-rule entry `paid-run-cash-cap-reserve` in `.lazy-harness/ssot/policies.json`.
