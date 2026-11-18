@@ -304,6 +304,8 @@ Recorded in the new repository's `MIGRATION.md` (commit 7b63eba):
 
 - Stage 5 wired into the runner (user "a"): https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/53 (merged, `e8cb0d0`) — plan `stage: "ground"` with `extracts` / `places` / `writes` and `place_approval` / `write_approval`; unapproved reports are passed with those references, `run_ground` (modality advisory, PR #52) runs per record, `stage5-ground-<id>.json` saved, scratch source home removed (`.gitignore` `packages/core/src/stagewise-home-*/`). `test_stage_run_ground_offline.py` 2; suites core 222, hosts/pi 7 + Node 2/1 skipped, eval 41/1 xfailed, hosts/jev 3, hosts/embed 3. Then `p2-s4-3`: R01 / D09 rewritten under prompt/11 (absolute ceiling 3.55); stage 5 runs only after the user passes that write report (principle 1).
 
+- `p2-s4-3` (prompt/11) Parent review against the full R01 / D09 sources (cost 0, labels `.local/knowledge-state/review/stage4-p2-s4-3-parent-labels.json`): 49 written, **0 write failures** (was 3), **41 right, 4 wrong, 4 partial**. Wrong: R01 #1 dropped `03080614`; R01 #5 and D09 #7 actor shift on "Must not" items ("X는 … 혼동해서는/동일시해서는 안 된다"); D09 #11 imports "inactive/absent" from another line. Partial: constraint kind on descriptive sentences (R01 #9, D09 #10, #13), one decision item still in present tense (R01 #20). Decision items now written as decisions (#18, #19, #21), the invented "온보딩 성공 시" is gone. The advisory fidelity judge vs these labels: 17 false rejections, 2 false acceptances of 49. User "짉 진행해야지" passed this write report into stage 5 (`p2-s5-1`), whose Q1/Q2 + one rewrite is the final source check; the four wrong rows are the check's test cases.
+
 ## Target layout (same shape as monitoring)
 
 | Path | Owns | From |
