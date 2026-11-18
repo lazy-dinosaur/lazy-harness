@@ -2737,3 +2737,15 @@ Unchanged: subject verbatim, source technical terms untranslated (Task355). The 
 - Tests: `packages/core/tests/test_writer_rules_stage4_offline.py` (version and binding, the four rule markers, existing rules kept).
 - Evidence: `.local/knowledge-state/runs/p2-s4-1/stage4-write-{R01,D09}.json` (before); measurement run `p2-s4-2` (after).
 - Related: planning `v2-knowledge-module-extraction.md` (stage-4 analysis), stagewise plan C §4.
+
+## Stage-5 modality verdict advisory; writer rule for decision items (prompt/11)
+
+User-confirmed ("a", 2026-11-14) after the Parent source review of the R01 stage-4 sentences (the source-modality / fidelity judge rejected 11 faithful sentences and accepted no wrong one): in the stagewise path the modality / fidelity verdict is a **recorded note, not a veto**; the final source check is stage 5 (Q1/Q2). The receipt must still belong to THIS sentence (version + binding); a missing or foreign receipt still fails. The legacy pipeline (`place_write.run`) keeps the blocking `require`.
+
+Writer rule `[결정 항목]` (`unit-writer-prompt/11`): items of a selected direction / plan / decision list are written as decisions with the source force, never as present behaviour or as the subject's own action; no invented conditions.
+
+### Implementation map
+
+- Code: `lazy-dinosaur/lazy-harness-knowledge` https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/52 (merged, `240fb92`): `packages/core/src/source_modality.py#advise` (new, next to `#require`), `packages/core/src/place_write.py#validate_fact` (`modality_advice=`), `packages/core/src/stagewise.py#run_ground` (`modality_veto=False`, row `modality_advice`), `packages/core/src/writer_worker.py#SYSTEM` / `#PROMPT_VERSION`.
+- Tests: `packages/core/tests/test_modality_advisory_offline.py`, `packages/core/tests/test_writer_rules_stage4_offline.py`.
+- Evidence: `.local/knowledge-state/review/stage4-r01-parent-labels.json`; runs `p2-s4-1`, `p2-s4-2`.
