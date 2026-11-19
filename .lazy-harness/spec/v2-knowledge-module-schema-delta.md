@@ -2789,3 +2789,13 @@ Why: a host-specific example is a hard-coded answer (the model copies it instead
 - Check: `packages/eval/src/prompt_leak.py --corpus <host docs>` scans every module-level prompt string in `packages/core/src` against a host corpus given at run time (code-shaped backtick values, English 5-word phrases, quoted examples ≥10 chars); exit 2 on a leak. Host run 2026-11-14: 0 prompts with host terms.
 - Tests: `packages/eval/tests/test_prompt_leak_offline.py` (synthetic corpus; writer prompt clean).
 - Supersedes the example text (not the rules) of the sections "Stage-4 writer rules (prompt/10)", "Stage-5 modality verdict advisory … (prompt/11)" and "Stage-5 imported-condition check; Must-not actor rule (prompt/12)".
+
+## Stage-4 writer rules without illustrative examples (prompt/14)
+
+User-confirmed ("a으로 가봐 그러면", 2026-11-14): the rule-illustrating examples added for stage 4 (prompt/10–13) are removed — their effect was never measured on uncontaminated documents and examples invite the model to copy a shape instead of applying the rule. The six stage-4 rules (actor kept, one item, force kept, code values kept, decision items, Must-not actor) are stated as rules only. The format examples that predate stage 4 (output JSON, IF/THEN grammar good/bad) stay — they define the output form, not the content. A neutral example is added back only for a rule that a measurement on unused documents shows is not followed.
+
+### Implementation map
+
+- Code: `lazy-dinosaur/lazy-harness-knowledge` https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/57 (merged, `6cdfe09`): `packages/core/src/writer_worker.py#SYSTEM` (stage-4 block), `#PROMPT_VERSION` = `unit-writer-prompt/14`.
+- Tests: `packages/core/tests/test_writer_rules_stage4_offline.py` (no `예:` / `→` in the stage-4 block), `test_modality_advisory_offline.py`, `test_imported_condition_offline.py`, `packages/eval/tests/test_prompt_leak_offline.py`.
+- Supersedes the example text of the sections on prompt/10–13; the rules themselves are unchanged.
