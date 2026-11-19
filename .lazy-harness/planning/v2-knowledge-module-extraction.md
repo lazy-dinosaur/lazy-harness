@@ -312,6 +312,8 @@ Recorded in the new repository's `MIGRATION.md` (commit 7b63eba):
 
 - Imported-condition check + Must-not actor rule (user "a"): https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/55 (merged, `828f172`) — stage 5 asks `IMPORTED_CONDITION_QUESTION` once per sentence that passed Q1/Q2 (≥.5 → `E_IMPORTED_CONDITION`, one rewrite, then HOLD; score recorded); writer `[금지 항목 행위자]` rule, `unit-writer-prompt/12`; no actor-shift judge (unreliable in the probe). Suites core 227, hosts/pi 7 + Node 2/1 skipped, eval 41/1 xfailed, hosts/jev 3, hosts/embed 3. Canonical contract: SDD section "Stage-5 imported-condition check; Must-not actor rule". Then `p2-s4-4`: R01 / D09 rewritten under prompt/12 (absolute ceiling 3.60); stage 5 after the user passes it.
 
+- Host-neutral prompts (user rule, canonical: SDD section "Module prompts are host-neutral"): https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/56 (merged, `90e451c`) — writer examples → neutral order/shipping/stock examples (`unit-writer-prompt/13`), extraction examples "Appointment header search" / "useDebounce …" → neutral (`active-worker-prompt/14`), new `prompt_leak` check (host run: 0 leaks). Suites core 227, hosts/pi 7 + Node 2/1 skipped, eval 43/1 xfailed, hosts/jev 3, hosts/embed 3. Consequence for measurement: `p2-s4-2` (prompt/10), `p2-s4-3` (prompt/11) and `p2-s4-4` (prompt/12) on R01 / D09 ran with R01 / D09 examples in the prompt — their improvements are not evidence that the rules generalise; `p2-s4-4` ($0.0142) is kept only as a record. Next: stage 4→5 with prompt/13 on documents not used to derive the rules (D03, D05).
+
 ## Target layout (same shape as monitoring)
 
 | Path | Owns | From |

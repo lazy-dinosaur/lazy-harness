@@ -2776,3 +2776,16 @@ User-confirmed ("a", 2026-11-14) after the targeted-question probe on the 49 `p2
 - Code: `lazy-dinosaur/lazy-harness-knowledge` https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/55 (merged, `828f172`): `packages/core/src/stagewise.py#IMPORTED_CONDITION_QUESTION` / `#run_ground`, `packages/core/src/writer_worker.py#SYSTEM` / `#PROMPT_VERSION`.
 - Tests: `packages/core/tests/test_imported_condition_offline.py`; `test_stagewise_offline.py` pipeline-parity cases run with `imported_check=False`.
 - Evidence: `.local/stagewise/stage4-targeted-probe-result.json`.
+
+## Module prompts are host-neutral (user rule)
+
+User-confirmed (2026-11-14, "그런거 없어야하는데?? 우리 지시문에 그런건 없어야해 우리 이거 보편적으로 다른곳에서도 사용할껌 만드는거야"): the knowledge module is a universal module. **No model prompt, question or criterion in the module may contain host-specific content** — no sentences, code values, file paths, API paths, entity or service names taken from a host's documents, and no examples copied from the documents being measured. Rules are stated generally; examples use a neutral fictional domain (order / shipping / stock service, ShopNow-style, as in the DDD2 service-name rule). Rules derived from a host's errors are written as general rules, then measured on documents NOT used to derive them.
+
+Why: a host-specific example is a hard-coded answer (the model copies it instead of applying the rule), leaks host data into a shared repository, and contaminates measurements on that host (`p2-s4-2` / `p2-s4-3` / `p2-s4-4` on R01 / D09 used prompts carrying R01 / D09 examples).
+
+### Implementation map
+
+- Code: `lazy-dinosaur/lazy-harness-knowledge` https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/56 (merged, `90e451c`): `packages/core/src/writer_worker.py#SYSTEM` (neutral examples, `unit-writer-prompt/13`), `packages/core/src/place_write.py#JUDGE_TASK` and `packages/core/src/active_worker.py#PROMPTS` (neutral examples, `active-worker-prompt/14`; `hosts/pi/src/active_worker_host.mjs` pinned version).
+- Check: `packages/eval/src/prompt_leak.py --corpus <host docs>` scans every module-level prompt string in `packages/core/src` against a host corpus given at run time (code-shaped backtick values, English 5-word phrases, quoted examples ≥10 chars); exit 2 on a leak. Host run 2026-11-14: 0 prompts with host terms.
+- Tests: `packages/eval/tests/test_prompt_leak_offline.py` (synthetic corpus; writer prompt clean).
+- Supersedes the example text (not the rules) of the sections "Stage-4 writer rules (prompt/10)", "Stage-5 modality verdict advisory … (prompt/11)" and "Stage-5 imported-condition check; Must-not actor rule (prompt/12)".
