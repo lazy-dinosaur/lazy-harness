@@ -2763,3 +2763,16 @@ User-confirmed ("a", 2026-11-14) after `p2-s5-1`:
 - Code: `lazy-dinosaur/lazy-harness-knowledge` PR #54 (merged, `3e24b8a`): `packages/core/src/runner.py#lint_fact`, `packages/core/src/fact_form.py#_prose_spans` / `#_tokens`, `packages/core/src/stagewise.py#run_ground`.
 - Tests: `packages/core/tests/test_stage5_form_fixes_offline.py`.
 - Evidence: run `p2-s5-1` (R01 #10, #18–#21); Parent labels `.local/knowledge-state/review/stage4-p2-s4-3-parent-labels.json`.
+
+## Stage-5 imported-condition check; Must-not actor rule (prompt/12)
+
+User-confirmed ("a", 2026-11-14) after the targeted-question probe on the 49 `p2-s4-3` sentences (imported-condition question 1/1 caught, 0 false alarms; actor-shift question 1/2, 6 false alarms):
+
+- Stage 5 (`stagewise.run_ground`, `imported_check=True` by default): for a sentence that passed Q1/Q2, Jev is asked once whether the sentence adds a condition, alternative, exception or qualifier that its OWN source lines do not state (`IMPORTED_CONDITION_QUESTION`; rewording and the approved subject name do not count). ≥.5 → `E_IMPORTED_CONDITION`, one rewrite, then HOLD. The score is kept in the row.
+- No actor-shift judge (unreliable). Instead the writer rule `[금지 항목 행위자]`: on a Must-not item, when the selected subject is not the performer of the forbidden action it is written as the receiver ("B는 A와 혼동되어서는 안 된다", not "B는 A와 …를 혼동해서는 안 된다"). `unit-writer-prompt/12`.
+
+### Implementation map
+
+- Code: `lazy-dinosaur/lazy-harness-knowledge` https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/55 (merged, `828f172`): `packages/core/src/stagewise.py#IMPORTED_CONDITION_QUESTION` / `#run_ground`, `packages/core/src/writer_worker.py#SYSTEM` / `#PROMPT_VERSION`.
+- Tests: `packages/core/tests/test_imported_condition_offline.py`; `test_stagewise_offline.py` pipeline-parity cases run with `imported_check=False`.
+- Evidence: `.local/stagewise/stage4-targeted-probe-result.json`.
