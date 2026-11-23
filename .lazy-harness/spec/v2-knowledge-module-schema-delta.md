@@ -2788,6 +2788,7 @@ Why: a host-specific example is a hard-coded answer (the model copies it instead
 - Code: `lazy-dinosaur/lazy-harness-knowledge` https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/56 (merged, `90e451c`): `packages/core/src/writer_worker.py#SYSTEM` (neutral examples, `unit-writer-prompt/13`), `packages/core/src/place_write.py#JUDGE_TASK` and `packages/core/src/active_worker.py#PROMPTS` (neutral examples, `active-worker-prompt/14`; `hosts/pi/src/active_worker_host.mjs` pinned version).
 - Check: `packages/eval/src/prompt_leak.py --corpus <host docs>` scans every module-level prompt string in `packages/core/src` against a host corpus given at run time (code-shaped backtick values, English 5-word phrases, quoted examples ≥10 chars); exit 2 on a leak. Host run 2026-11-14: 0 prompts with host terms.
 - Tests: `packages/eval/tests/test_prompt_leak_offline.py` (synthetic corpus; writer prompt clean).
+- Scope (user "추천대로" = 2A, 2026-11-14): this rule is recorded for the knowledge module only. Other modules (monitoring: LH-1; connection contract: LH-5) own their prompts; they are only informed, not bound by this section.
 - Supersedes the example text (not the rules) of the sections "Stage-4 writer rules (prompt/10)", "Stage-5 modality verdict advisory … (prompt/11)" and "Stage-5 imported-condition check; Must-not actor rule (prompt/12)".
 
 ## Stage-4 writer rules without illustrative examples (prompt/14)
