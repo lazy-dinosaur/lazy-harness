@@ -326,6 +326,8 @@ Recorded in the new repository's `MIGRATION.md` (commit 7b63eba):
 
 - **Stages 4 and 5 passed** (user "추천대로가자", canonical entry stagewise plan C before §6): imported-condition question advisory (https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/58, merged `8dcfcbe`; suites core 227, hosts/pi 7 + Node 2/1 skipped, eval 43/1 xfailed, hosts/jev 3, hosts/embed 3). Backlog: stage-3 wrong subject (D05 #4 ‘문의’, #5 ‘Kakao Channel’), stage-1 over-large unit (D03 line 22), stage-4 kind for descriptive lines, optional prompt/14 re-measure of R01 / D09, Claude Haiku 5.5 writer compatibility. Next: stage 6 (store + re-find), plan to be proposed.
 
+- Stage 6 design (user "a로 가보자"): new `stagewise.run_store` instead of converting stagewise reports into the old `absorb` result files (canonical: SDD section "Stage 6 — store and re-find"). Core landed: https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/59 (merged, `bcea70b`), `test_stagewise_store_offline.py` 4; suites core 231, hosts/pi 7 + Node 2/1 skipped, eval 43/1 xfailed, hosts/jev 3, hosts/embed 3. Next: production `store` adapter (install / record_unit / digestion with the placed domain / DB search) + runner `stage: "store"` + local Postgres (`local_db.py`), offline first; then a paid store of the 70 D03 / D05 passed facts.
+
 ## Target layout (same shape as monitoring)
 
 | Path | Owns | From |

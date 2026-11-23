@@ -2810,3 +2810,18 @@ User-confirmed ("추천대로가자", 2026-11-14) after D03 / D05 (documents not
 - Code: `lazy-dinosaur/lazy-harness-knowledge` https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/58 (merged, `8dcfcbe`): `packages/core/src/stagewise.py#run_ground` (`imported_veto`).
 - Tests: `packages/core/tests/test_imported_condition_offline.py`.
 - Evidence: runs `p2-s5-2` (D03), `p2-s5-3` (D05).
+
+## Stage 6 — store and re-find in the stagewise path (run_store)
+
+User-confirmed ("a로 가보자", 2026-11-14): the old `place_write_absorb.absorb` is bound to the old pipeline's result files and receipts (`state/place-write-complete.json`, `state/generated/*`, receipt hashes), so the stagewise path gets its own stage 6 that reuses the inner parts instead of converting reports into the old file format.
+
+- Input: user-passed extract, place and ground (stage-5) reports only; held rows are not stored.
+- Domain and subject are the passed stage-2/3 placement, used as given; a fact whose domain differs stops the run; no store-time domain re-routing (earlier store decision A).
+- Port `store`: `install(rows)` → held map (identity, aliases, vectors), `record(unit_id, fact)` → entry, `digest(unit_id, domain)` → merge / contradiction / supersede result inside that domain, `find(text, k)` → re-find.
+- After each record the fact is searched by its own text: `found`, rank and `path_ok` (domain › subject matches the placement) are recorded; the report summary gives stored / found / path_ok / not_stored.
+
+### Implementation map
+
+- Code: `lazy-dinosaur/lazy-harness-knowledge` https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/59 (merged, `bcea70b`): `packages/core/src/stagewise.py#run_store`.
+- Tests: `packages/core/tests/test_stagewise_store_offline.py` (fake store).
+- Not yet: the production `store` adapter over `place_write_absorb.install` / `record_unit` / `digest_driver.run_digestion` / the DB search, and the runner `stage: "store"`.
