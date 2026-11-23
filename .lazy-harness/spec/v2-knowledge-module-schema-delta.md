@@ -2800,3 +2800,13 @@ User-confirmed ("a으로 가봐 그러면", 2026-11-14): the rule-illustrating e
 - Code: `lazy-dinosaur/lazy-harness-knowledge` https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/57 (merged, `6cdfe09`): `packages/core/src/writer_worker.py#SYSTEM` (stage-4 block), `#PROMPT_VERSION` = `unit-writer-prompt/14`.
 - Tests: `packages/core/tests/test_writer_rules_stage4_offline.py` (no `예:` / `→` in the stage-4 block), `test_modality_advisory_offline.py`, `test_imported_condition_offline.py`, `packages/eval/tests/test_prompt_leak_offline.py`.
 - Supersedes the example text of the sections on prompt/10–13; the rules themselves are unchanged.
+
+## Stage-5 imported-condition question advisory
+
+User-confirmed ("추천대로가자", 2026-11-14) after D03 / D05 (documents not used to derive the rules): the imported-condition scores cluster at .50–.60; at the .5 cut the question flagged 11 correct sentences and 2 wrong or partial ones (4 of 6 HOLDs false). It is now **advisory by default** (`imported_veto=False`): the score is kept per row as `imported_condition`, nothing is held for it. `imported_veto=True` restores the old veto. Stage 5 still vetoes on Q1/Q2, the code-value check and form errors.
+
+### Implementation map
+
+- Code: `lazy-dinosaur/lazy-harness-knowledge` https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/58 (merged, `8dcfcbe`): `packages/core/src/stagewise.py#run_ground` (`imported_veto`).
+- Tests: `packages/core/tests/test_imported_condition_offline.py`.
+- Evidence: runs `p2-s5-2` (D03), `p2-s5-3` (D05).
