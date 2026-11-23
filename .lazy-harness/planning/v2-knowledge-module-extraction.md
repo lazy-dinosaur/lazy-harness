@@ -316,6 +316,8 @@ Recorded in the new repository's `MIGRATION.md` (commit 7b63eba):
 
 - Writer rules only (user "a"): https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/57 (merged, `6cdfe09`) — stage-4 rule-illustrating examples removed, rules stated as rules, format examples kept, `unit-writer-prompt/14`; suites core 227, hosts/pi 7 + Node 2/1 skipped, eval 43/1 xfailed, hosts/jev 3, hosts/embed 3; `prompt_leak` 0. Canonical: SDD section "Stage-4 writer rules without illustrative examples". Measurement on documents not used to derive the rules: plan `p2-s4-5` (D03 / D05 stage 4 from the stage-3-passed `p2-s3-1` place reports, prompt/14) prepared and dry-run; paid run waits for the user's budget approval.
 
+- Backlog (user "우선은 다시 로그인할께 하이쿠 호환은 나중에 하자", 2026-11-14): make the writer host accept **Claude Haiku 5.5** (`anthropic/claude-haiku-5-5`) next to GPT-6 Luna and compare both on a small set, so the writer is not tied to the ChatGPT Subscription Sharing quota (it stopped `p2-s4-1` and `p2-s4-5`). Same listed price (input $0.10 / output $0.50 per 1M tokens; Haiku tier above 100k input, Luna above 272k). Work needed (not started): `hosts/pi/src/writer_host.mjs` is pinned to `openai`/`gpt-6-luna`/`openai-responses` (model check, `onPayload` wire check, `response.completed` usage event) — add an `anthropic-messages` path; `writer_worker.MODEL`/`BINDING` per model; `writer_transport.host_call` model argument; ledger `model` label. Account choice open (Anthropic subscription shares this session's quota; OpenRouter is cash). For now: the user re-logs in to Luna and `p2-s4-5` resumes.
+
 ## Target layout (same shape as monitoring)
 
 | Path | Owns | From |
