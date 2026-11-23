@@ -140,6 +140,7 @@ Rule placement option 1 ("추천대로 해보자 우선", 2026-11-04): promote t
 - Run `p2-s5-2` (user "짉 진행해줘", 2026-11-14): stage 5 (Q1/Q2, code-value check, imported-condition question, one rewrite, modality advisory) on the `p2-s4-5` write reports for D03 / D05. Expected ≈$0.02, run cash cap **$0.06** (expected + Jev reserve 0.0347 + headroom). Prior ≈3.531278024 → at most ≈3.591 of 3.65.
 - Run `p2-s5-2` outcome: **stopped at the run cash cap** ("$0.025394 + reserve $0.034700 > $0.060000") after D03; D05 not started. Measured $0.025394418 (0 unknown-cost, 0 uncertain); sdk 16 (rewrites), jev_http 277; 304 s. The ≈$0.02 two-document estimate missed the imported-condition question (one Jev question per sentence plus false-alarm rewrites). Cumulative ≈3.531278024 + 0.025394418 = **≈3.556672** of 3.65.
 - Run `p2-s5-3` (user "추천대로 가자", 2026-11-14): stage 5 on the `p2-s4-5` D05 write report only. Expected ≈$0.018, run cash cap **$0.06** (expected + Jev reserve 0.0347 + headroom). Prior ≈3.556672442 → at most ≈3.617 of 3.65.
+- Run `p2-s5-3` outcome: **completed** D05 stage 5, measured $0.008743224 (0 unknown-cost, 0 uncertain); sdk 4 (rewrites), jev_http 111; 103 s. Cumulative ≈3.556672442 + 0.008743224 = **≈3.565416** of 3.65 (≈$0.085 left).
 - Rule: paid-run cash cap >= expected spend + largest single-call reservation (multi-question Jev = questions x per-question quote).
 - Scope: host-project (this repo's paid experiment runners).
 - Primary record: this SSOT; operating-rule entry `paid-run-cash-cap-reserve` in `.lazy-harness/ssot/policies.json`.
