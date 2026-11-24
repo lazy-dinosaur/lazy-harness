@@ -328,6 +328,8 @@ Recorded in the new repository's `MIGRATION.md` (commit 7b63eba):
 
 - Stage 6 design (user "a로 가보자"): new `stagewise.run_store` instead of converting stagewise reports into the old `absorb` result files (canonical: SDD section "Stage 6 — store and re-find"). Core landed: https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/59 (merged, `bcea70b`), `test_stagewise_store_offline.py` 4; suites core 231, hosts/pi 7 + Node 2/1 skipped, eval 43/1 xfailed, hosts/jev 3, hosts/embed 3. Next: production `store` adapter (install / record_unit / digestion with the placed domain / DB search) + runner `stage: "store"` + local Postgres (`local_db.py`), offline first; then a paid store of the 70 D03 / D05 passed facts.
 
+- Stage-6 adapter + runner (user "a"): https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/60 (merged, `0f11df8`) — `install_rows` split, `stage_store.fresh_db` / `StageStore`, runner `stage: "store"`; suites core 231, hosts/pi 7 + Node 2/1 skipped, eval 45/1 xfailed, hosts/jev 3, hosts/embed 3; local Postgres smoke passed (cost 0). Next: paid store of the 70 passed D03 / D05 facts (embeddings + worktime / digestion Jev) — budget pending the user.
+
 ## Target layout (same shape as monitoring)
 
 | Path | Owns | From |
