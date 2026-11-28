@@ -1,4 +1,44 @@
-import { test, expect } from 'bun:test'
+import { afterEach, beforeEach, test, expect } from 'bun:test'
+
+let reportEnv: NodeJS.ProcessEnv, reportHome: string
+beforeEach(() => {
+  reportEnv = { ...process.env }; reportHome = fixture()
+  process.env.HOME = reportHome; process.env.XDG_CONFIG_HOME = join(reportHome, 'config')
+  process.env.XDG_CACHE_HOME = join(reportHome, 'cache'); process.env.XDG_STATE_HOME = join(reportHome, 'state')
+  process.env.PI_CODING_AGENT_DIR = join(reportHome, 'pi')
+})
+afterEach(() => { process.env = reportEnv; rmSync(reportHome, { recursive: true, force: true }) })
+import { resolveReportPackage } from '../../../.lazy-harness/scripts/monitoring-report-package.ts'
+
+test('#54 report separates host and runtime package checkout and projects manifest version only', async () => {
+  const dir = fixture(), root = join(dir, 'host'), pkg = join(dir, 'installed')
+  try {
+    mkdirSync(root); mkdirSync(join(pkg, 'packages/lazy-harness-pi'), { recursive: true })
+    mkdirSync(join(pkg, 'vendor/lazy-harness-monitoring'), { recursive: true })
+    writeFileSync(join(pkg, 'packages/lazy-harness-pi/package.json'), JSON.stringify({ name: '@lazy-dinosaur/lazy-harness-pi', version: '0.1.0', secret: 'NEVER INCLUDE' }))
+    writeFileSync(join(pkg, 'vendor/lazy-harness-monitoring/lazy-harness.module.json'), JSON.stringify({ version: '0.1.1', body: 'NEVER INCLUDE' }))
+    mkdirSync(join(root, '.lazy-harness')); writeFileSync(join(root, '.lazy-harness/monitoring-attach.json'), JSON.stringify({ observeLog: join(dir, 'state') }))
+    const state = observeDirectory(root, join(dir, 'state')); mkdirSync(state, { recursive: true })
+    writeFileSync(join(state, 'status-latest.json'), JSON.stringify({ packageRoot: pkg }))
+    const seen: string[] = []
+    const runner: Runner = (cmd, args, cwd) => {
+      if (cmd !== 'git') return fake(cmd, args, cwd)
+      seen.push(cwd + ':' + args.join(' '))
+      return { ok: true, stdout: args[0] === 'rev-parse' ? cwd === root ? 'host-head' : 'package-head' : args[0] === 'status' ? cwd === root ? ' M synthetic' : '' : ' 123456 vendor/lazy-harness-monitoring' }
+    }
+    const { report } = await collectReport(root, 20, { runner, home: dir, settingsFile: join(dir, 'absent') })
+    expect(report).toContain('Host project HEAD: host-head'); expect(report).toContain('Host project dirty: true')
+    expect(report).toContain('Package root: ~/installed'); expect(report).toContain('Package HEAD: package-head'); expect(report).toContain('Package dirty: false')
+    expect(report).toContain('Package version: 0.1.0'); expect(report).toContain('Monitoring manifest version: 0.1.1')
+    expect(report).not.toContain('NEVER INCLUDE'); expect(report).not.toContain('lazy-harness HEAD:')
+    expect(seen).toContain(pkg + ':submodule status vendor/lazy-harness-monitoring')
+    expect(seen).not.toContain(root + ':submodule status vendor/lazy-harness-monitoring')
+    const settings = join(dir, 'settings.json'); writeFileSync(settings, JSON.stringify({ packages: [{ source: join(pkg, 'packages/lazy-harness-pi') }] }))
+    expect((await resolveReportPackage(root, { settingsFile: settings, home: dir, localRoot: root }))?.root).toBe(pkg)
+    expect(await resolveReportPackage(root, { settingsFile: join(dir, 'absent'), home: dir, localRoot: root })).toBeUndefined()
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -67,7 +107,7 @@ test('unavailable bootstrap status --save works without loading vendor or model'
     installOptionalMonitoring({ registerCommand: (n: string, s: any) => commands.set(n, s), on() {} } as any, dir, async () => { throw Error('must not load for status') })
     await commands.get('monitoring').handler('status --save', { ui: { notify: (s: string) => notices.push(s) } })
     const saved = join(observeDirectory(dir, join(dir, 'state')), 'status-latest.json')
-    expect(JSON.parse(readFileSync(saved, 'utf8')).reason).toBe('awaiting_session_start')
+    expect(JSON.parse(readFileSync(saved, 'utf8')).reason).toBe('no_catalog_documents')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 test('synthetic collector uses today/yesterday, bounded tail, stale snapshot and no gh in dry-run', async () => {

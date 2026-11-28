@@ -2,6 +2,8 @@
 > Pre-migration record: code/script/test/fixture paths below describe the layout of lazy-harness branch `work/monitoring-engine-v2` (221553d) before the monitoring implementation moved to `lazy-dinosaur/lazy-harness-monitoring`; evidence stays in lazy-harness (ADR 0062). Canonical monitoring records now live on lazy-harness main (see `.lazy-harness/ssot/monitoring-records-ownership.md`).
 
 Status: P0–P2 official-API synthetic integration approved; P3–P6 remain proposed
+
+2026-11-28 approved issue #54: one isolated unmerged PR for host automatic catalogs, no-document/no-spend guard and separate host/package report provenance; offline validation and clean-main comparison, zero real model calls; primary monitoring-thin-consumer SDD and monitoring-attach-phase1 TDD.
 Layer: Planning
 
 2026-11-14 approved continuation: fix three Fabric compaction probe findings in two ordered unmerged PRs (monitoring #26 then host pin/status); offline-only summary/readiness regressions and evidence in `.lazy-harness/spec/platform/monitoring-thin-consumer.md#fabric-compaction-coexistence` and `.lazy-harness/evidence/monitoring-core/compaction-summary-coverage.md`; no real model calls, no shared-checkout cwd, no ADR 0063/module-composition edits.

@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process'
+import { resolveReportPackage } from './monitoring-report-package.ts'
 import { hostname, homedir, platform, arch } from 'node:os'
 import { join, resolve } from 'node:path'
 import { projectConfig, projectObserve, projectStatus, privacy, summarize } from './monitoring-report-data.ts'
@@ -29,11 +30,11 @@ export function parseArgs(args: string[]): Options {
   return o
 }
 const json = (v: unknown) => '```json\n' + JSON.stringify(v, null, 2) + '\n```'
-export async function collectReport(root: string, lines = 20, options: { runner?: Runner; now?: number; home?: string; host?: string; os?: string } = {}) {
+export async function collectReport(root: string, lines = 20, options: { runner?: Runner; now?: number; home?: string; host?: string; os?: string; packageRoot?: string; settingsFile?: string; localRoot?: string } = {}) {
   root = resolve(root)
   if (!Number.isSafeInteger(lines) || lines < 1 || lines > 1000) throw Error('lines must be 1..1000')
   const exec = options.runner ?? run, now = options.now ?? Date.now(), home = options.home ?? homedir()
-  const command = (cmd: string, args: string[]) => { const r = exec(cmd, args, root); return r.ok ? r.stdout.trim() : 'unavailable' }
+  const command = (cmd: string, args: string[], cwd = root) => { const r = exec(cmd, args, cwd); return r.ok ? r.stdout.trim() : 'unavailable' }
   const configFile = await readMetadata(join(root, '.lazy-harness/monitoring-attach.json'), 65536)
   // Only this path and explicit observe state files are read; never auth, environment or sessions.
   let raw: any = {}, config: unknown = null, configNote = 'absent (default off)'
@@ -67,14 +68,19 @@ export async function collectReport(root: string, lines = 20, options: { runner?
   const host = options.host ?? hostname(), date = new Date(now).toISOString().slice(0, 10)
   const head = command('git', ['rev-parse', 'HEAD'])
   const dirty = command('git', ['status', '--porcelain', '--untracked-files=normal'])
-  const submodule = command('git', ['submodule', 'status', 'vendor/lazy-harness-monitoring'])
-  const report = [`# Monitoring report`, '', `Host: ${host}`, `Date (UTC): ${date}`, `OS/arch: ${options.os ?? platform() + '/' + arch()}`, `lazy-harness HEAD: ${head}`, `Dirty: ${dirty === 'unavailable' ? 'unknown' : Boolean(dirty)}`, '', '## Versions / pinned module', '', json({ bun: command('bun', ['--version']), node: command('node', ['--version']), pi: command('pi', ['--version']), submodule }), '', '## Host-local config (allowlist only)', '', configNote, ...(config ? [json(config)] : []), '', '## Saved status (allowlist only)', '', statusText, '', `## Recent observe rows (today/yesterday UTC, last ${lines} lines, v1 allowlist only)`, '', json(rows), ...new Set(notes), '', `## Summary (${rows.length} projected rows; sample only, not lifetime totals)`, '', ...table, '', `Total model calls: ${summary.calls}`, `Reported USD: ${summary.usd ?? 'unknown'} (${summary.usdMissing} rows without reported cost)`, `Latency p50 / p95 (nearest-rank ms): ${summary.p50 ?? 'unknown'} / ${summary.p95 ?? 'unknown'}`, '', 'Offline collection only. No model calls. No conversation or record bodies collected.', 'Review metadata before sharing; hostnames and catalog ids/paths may identify your project.', ''].join('\n')
+  let savedRoot: unknown
+  try { savedRoot = status && JSON.parse(status.text).packageRoot } catch { /* invalid status */ }
+  const pkg = await resolveReportPackage(root, options, savedRoot)
+  const packageHead = pkg ? command('git', ['rev-parse', 'HEAD'], pkg.root) : 'not found'
+  const packageDirty = pkg ? command('git', ['status', '--porcelain', '--untracked-files=normal'], pkg.root) : 'unavailable'
+  const submodule = pkg ? command('git', ['submodule', 'status', 'vendor/lazy-harness-monitoring'], pkg.root) || 'not found' : 'not found'
+  const report = [`# Monitoring report`, '', `Host: ${host}`, `Date (UTC): ${date}`, `OS/arch: ${options.os ?? platform() + '/' + arch()}`, `Host project HEAD: ${head}`, `Host project dirty: ${dirty === 'unavailable' ? 'unknown' : Boolean(dirty)}`, '', '## lazy-harness package', '', `Package root: ${pkg?.root ?? 'not found'}`, `Package HEAD: ${packageHead}`, `Package dirty: ${packageDirty === 'unavailable' ? 'unknown' : Boolean(packageDirty)}`, `Package version: ${pkg?.version ?? 'not found'}`, `Monitoring manifest version: ${pkg?.moduleVersion ?? 'not found'}`, '', '## Versions / pinned module', '', json({ bun: command('bun', ['--version']), node: command('node', ['--version']), pi: command('pi', ['--version']), submodule }), '', '## Host-local config (allowlist only)', '', configNote, ...(config ? [json(config)] : []), '', '## Saved status (allowlist only)', '', statusText, '', `## Recent observe rows (today/yesterday UTC, last ${lines} lines, v1 allowlist only)`, '', json(rows), ...new Set(notes), '', `## Summary (${rows.length} projected rows; sample only, not lifetime totals)`, '', ...table, '', `Total model calls: ${summary.calls}`, `Reported USD: ${summary.usd ?? 'unknown'} (${summary.usdMissing} rows without reported cost)`, `Latency p50 / p95 (nearest-rank ms): ${summary.p50 ?? 'unknown'} / ${summary.p95 ?? 'unknown'}`, '', 'Offline collection only. No model calls. No conversation or record bodies collected.', 'Review metadata before sharing; hostnames and catalog ids/paths may identify your project.', ''].join('\n')
   return { report: privacy(report, home), title: privacy(`monitoring report: ${host} ${date}`, home) }
 }
 export function issueCommand(repo: string, title: string, report: string, label: boolean) {
   return ['issue', 'create', '--repo', repo, '--title', title, '--body', report, ...(label ? ['--label', 'monitoring-report'] : [])]
 }
-export async function monitoringReport(args: string[], deps: { root?: string; runner?: Runner; print?: (s: string) => void; now?: number; home?: string; host?: string; os?: string } = {}) {
+export async function monitoringReport(args: string[], deps: { root?: string; runner?: Runner; print?: (s: string) => void; now?: number; home?: string; host?: string; os?: string; packageRoot?: string; settingsFile?: string; localRoot?: string } = {}) {
   const o = parseArgs([...args]), root = deps.root ?? process.env.LAZY_HOST_ROOT ?? process.cwd(), exec = deps.runner ?? run, emit = deps.print ?? console.log
   const out = o.out ? resolve(process.env.LAZY_INVOCATION_CWD || process.cwd(), o.out) : undefined
   if (out) await assertOutsideGit(out)

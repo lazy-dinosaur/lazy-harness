@@ -37,9 +37,10 @@ test('real host default records fit admission without modifying or activating th
   f.run('enable'); expect(admitCatalog(f.root, readMonitoringAttachConfig(f.root)).documents).toHaveLength(2)
 })
 test('missing default records skip with messages; no-default-docs and custom doc derive ids', () => {
-  const f = fixture(false); f.run('enable')
+  const f = fixture(false)
+  expect(() => f.run('enable')).toThrow('no_catalog_documents')
+  expect(existsSync(f.file)).toBe(false)
   expect(f.messages.filter(s => s.startsWith('Skipped missing'))).toHaveLength(2)
-  expect(readMonitoringAttachConfig(f.root).catalog).toEqual([])
   f.put('.lazy-harness/spec/demo.xml', '<record/>')
   f.run('enable', '--force', '--no-default-docs', '--doc', '.lazy-harness/spec/demo.xml', '--calls', '3', '--usd', '0.01', '--read-format', 'unknown')
   expect(readMonitoringAttachConfig(f.root)).toMatchObject({ catalog: [{ id: 'spec:demo', path: '.lazy-harness/spec/demo.xml' }], readFormat: 'unknown', budget: { maxCalls: 3, maxReservedUsd: 0.01 } })
@@ -86,7 +87,7 @@ test('unsafe config symlinks refuse enable/force/disable and leave targets untou
   expect(() => f.run('enable')).toThrow('Unsafe'); expect(readdirSync(join(f.root, 'other'))).toEqual([])
 })
 test('read format detection: npm versioned, object/local package, absent, malformed and lookalike settings', () => {
-  const f = fixture(false)
+  const f = fixture()
   for (const entry of ['npm:pi-hashline-edit-pro', 'npm:pi-hashline-edit-pro@1.2.3', { source: '/tmp/pi-hashline-edit-pro', extensions: [] }]) {
     f.put('settings.json', JSON.stringify({ packages: [entry] })); expect(detectReadFormat(f.settingsFile)).toBe('pi-hashline-edit-pro-v1')
   }
