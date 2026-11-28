@@ -42,7 +42,15 @@ is the canonical configuration, admission, budget, status and logging contract; 
    # Custom catalog/budget (paths are host-root-relative):
    lazy monitoring enable --no-default-docs --doc .lazy-harness/ssot/project-identity.md --calls 2 --usd 0.02 --force
    ```
-   Defaults: two monitoring ownership/ADR records when present (missing records are skipped with a notice),
+   Defaults: two monitoring ownership/ADR records when present. Non-lazy-harness host projects get
+   an automatic catalog from **their own** direct `.lazy-harness/ssot/*.md` and `decisions/*.md`
+   when defaults are absent (or `--no-default-docs` has no `--doc`). Digest-first, smaller-first,
+   at most 16 documents, 8 KiB each and 12 KiB total; explicit `--doc` still works.
+   `no_catalog_documents` means monitoring is OFF with zero classifier calls. Add eligible records
+   under `.lazy-harness/ssot` or `.lazy-harness/decisions`, or pass `--doc`.
+   **After updating, re-run `lazy monitoring enable --force` to replace an old empty catalog**, review
+   the diff and `/reload`. Refusal writes nothing; existing catalogs never auto-expand at runtime.
+   Other defaults:
    observe, 100 lifetime calls, concurrency 1, queue 2, 1,000,000 reserved tokens, USD 0.05 reserved.
    Limits are conservative reservations, not promised spend. Enable itself makes **zero model calls**;
    subsequent Pi observation after reload may use the approved budget. Existing config refuses overwrite

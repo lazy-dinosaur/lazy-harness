@@ -1,4 +1,4 @@
-import { describe, test, expect } from 'bun:test'
+import { afterAll, describe, test, expect } from 'bun:test'
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, symlinkSync, statSync, readdirSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,7 +14,14 @@ import { createMonitoringModelRouter, createInMemoryWorkerPort, runWorkerPortCon
 import { runReadRecordPortConformance } from '../../../vendor/lazy-harness-monitoring/packages/core/src/host/input-port-conformance.ts'
 
 const fakeModel: any = { provider: 'openrouter', id: 'typesafe/jev-1.14', api: 'typesafe-system-one', type: 'classifier', baseUrl: 'https://openrouter.ai/api/v1', contextWindow: 131072, cost: { input: 0.1, output: 0, cacheRead: 0, cacheWrite: 0 } }
-const admitted = () => parseMonitoringAttachConfig({ observeLog: false, references: { stage: 'observe' }, budget: { maxCalls: 4, maxReservedTokens: 200000, maxReservedUsd: 1 } })
+const fixtureRoot = mkdtempSync(join(tmpdir(), 'lh-observe-fixture-'))
+afterAll(() => rmSync(fixtureRoot, { recursive: true, force: true }))
+function fixtureCatalog(root = fixtureRoot) {
+  mkdirSync(join(root, '.lazy-harness/ssot'), { recursive: true })
+  writeFileSync(join(root, '.lazy-harness/ssot/fixture.md'), '# Offline fixture\n')
+  return [{ id: 'ssot:fixture', path: '.lazy-harness/ssot/fixture.md' }]
+}
+const admitted = (root = fixtureRoot) => parseMonitoringAttachConfig({ observeLog: false, references: { stage: 'observe' }, catalog: fixtureCatalog(root), budget: { maxCalls: 4, maxReservedTokens: 200000, maxReservedUsd: 1 } })
 function hooks(context: object = {}) {
   const map = new Map<string, Function[]>()
   const ctx = { sessionManager: { getSessionId: () => 'synthetic-session', getLeafId: () => 'leaf-1', getBranch: () => [], buildSessionProjection: () => ({ messages: [] }) }, getSystemPrompt: () => '', ...context }
@@ -30,11 +37,20 @@ function fakeClassifier(calls: any[]) {
 const task: any = { processorId: 'context.references', question: references.referencesQuestion, view: { eventRef: 'event:e1', event: { id: 'e1', kind: 'user.input', sequence: 1, scopeId: 'scope', contextVersion: '1' }, context: { scopeId: 'scope', version: '1', goal: 'Read project facts', references: [{ id: 'doc:one', kind: 'knowledge', version: '1', content: 'Synthetic fact' }] } } }
 
 describe('phase 1 offline attachment', () => {
+  test('#54 direct composition refuses a funded empty catalog before any classifier call or hooks', async () => {
+    const pi = hooks(), calls: any[] = []
+    const config = parseMonitoringAttachConfig({ references: { stage: 'observe' }, catalog: [], budget: { maxCalls: 100, maxReservedTokens: 1000000, maxReservedUsd: 1 } })
+    const owner = attachMonitoringPhase1(pi, { root: fixtureRoot, config, classifier: fakeClassifier(calls) })
+    expect(owner.stage).toBe('off')
+    if (owner.stage !== 'off') throw Error('expected off')
+    expect(owner.reason).toBe('no_catalog_documents'); expect(pi.map.size).toBe(0); expect(calls).toHaveLength(0)
+    await owner.close(); await owner.idle()
+  })
   test('pinned manifest validates and off installs nothing; no classifier or fetch', async () => {
     const pi = hooks(), calls: any[] = [], prior = globalThis.fetch
     globalThis.fetch = (() => { throw Error('network prohibited') }) as any
     try {
-      const owner = attachMonitoringPhase1(pi, { root: tmpdir(), config: parseMonitoringAttachConfig({}), classifier: fakeClassifier(calls) })
+      const owner = attachMonitoringPhase1(pi, { root: fixtureRoot, config: parseMonitoringAttachConfig({}), classifier: fakeClassifier(calls) })
       installMonitoringPhase1(pi as any, tmpdir()); expect(owner.stage).toBe('off'); expect(pi.map.size).toBe(0); await owner.close(); expect(calls).toHaveLength(0)
       expect(Object.values(HOST_PORT_MAJORS).every(v => v === 1)).toBe(true)
     } finally { globalThis.fetch = prior }
@@ -47,7 +63,7 @@ describe('phase 1 offline attachment', () => {
     globalThis.fetch = (() => { throw Error('network prohibited') }) as any
     try {
       mkdirSync(join(dir, '.lazy-harness'), { recursive: true })
-      writeFileSync(join(dir, '.lazy-harness/monitoring-attach.json'), JSON.stringify({ references: { stage: 'observe' }, observeLog: false }))
+      writeFileSync(join(dir, '.lazy-harness/monitoring-attach.json'), JSON.stringify({ references: { stage: 'observe' }, catalog: fixtureCatalog(dir), observeLog: false }))
       installOptionalMonitoring(pi as any, dir)
       await Promise.all(pi.emit('session_start'))
       await Promise.all(pi.emit('input', { text: 'Synthetic input', source: 'interactive' }))
@@ -59,7 +75,7 @@ describe('phase 1 offline attachment', () => {
     const dir = mkdtempSync(join(tmpdir(), 'lh-context-reject-'))
     try {
       mkdirSync(join(dir, '.lazy-harness'), { recursive: true })
-      writeFileSync(join(dir, '.lazy-harness/monitoring-attach.json'), JSON.stringify({ references: { stage: 'observe' }, observeLog: false }))
+      writeFileSync(join(dir, '.lazy-harness/monitoring-attach.json'), JSON.stringify({ references: { stage: 'observe' }, catalog: fixtureCatalog(dir), observeLog: false }))
       for (const registry of [undefined, {}, { getModelOfType: () => fakeModel }, { classify: () => { throw Error('must not classify') }, getModelOfType: () => undefined }, { classify: () => { throw Error('must not classify') }, getModelOfType: () => ({ ...fakeModel, id: 'typesafe/jev-latest' }) }]) {
         const pi = hooks({ modelRegistry: registry }); installMonitoringPhase1(pi as any, dir)
         await expect(Promise.all(pi.emit('session_start'))).rejects.toThrow()
@@ -76,7 +92,7 @@ describe('phase 1 offline attachment', () => {
   })
   test('unsupported host major refuses before hooks/classifier', () => {
     const pi = hooks(), calls: any[] = []
-    expect(() => attachMonitoringPhase1(pi, { root: tmpdir(), config: parseMonitoringAttachConfig({}), majors: { ...HOST_PORT_MAJORS, 'judgement.model': 2 }, classifier: fakeClassifier(calls) })).toThrow()
+    expect(() => attachMonitoringPhase1(pi, { root: fixtureRoot, config: parseMonitoringAttachConfig({}), majors: { ...HOST_PORT_MAJORS, 'judgement.model': 2 }, classifier: fakeClassifier(calls) })).toThrow()
     expect(pi.map.size).toBe(0); expect(calls).toHaveLength(0)
   })
   test('invalid/missing manifest and unsupported module major refuse before composition', () => {
@@ -138,7 +154,7 @@ describe('phase 1 offline attachment', () => {
     expect(await router.judgeBatch([task], new AbortController().signal)).toEqual({}); expect(calls).toBe(1); router.dispose(); await router.idle()
   })
   test('observe attaches frames, judges fake input, executes no jobs/enqueues/injection, boundary closes', async () => {
-    const pi = hooks(), calls: any[] = [], owner = attachMonitoringPhase1(pi, { root: tmpdir(), config: admitted(), classifier: fakeClassifier(calls) })
+    const pi = hooks(), calls: any[] = [], owner = attachMonitoringPhase1(pi, { root: fixtureRoot, config: admitted(), classifier: fakeClassifier(calls) })
     try {
       expect(owner.stage).toBe('observe')
       if (owner.stage !== 'observe') throw Error('observe missing')
@@ -218,7 +234,7 @@ describe('phase 1 offline attachment', () => {
   })
   test('log failure is nonfatal and counted; project paths refused', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'lh-log-fail-')), pi = hooks(), calls: any[] = []
-    const owner = attachMonitoringPhase1(pi, { root: dir, config: parseMonitoringAttachConfig({ ...admitted(), observeLog: dir }), classifier: fakeClassifier(calls) })
+    const owner = attachMonitoringPhase1(pi, { root: dir, config: parseMonitoringAttachConfig({ ...admitted(dir), observeLog: dir }), classifier: fakeClassifier(calls) })
     try {
       if (owner.stage !== 'observe') throw Error('observe missing')
       pi.emit('session_start'); pi.emit('input', { text: 'Synthetic', source: 'interactive' }); await owner.idle()
@@ -232,7 +248,7 @@ describe('phase 1 offline attachment', () => {
     const ready = new Promise<void>(r => began = r), gate = new Promise<void>(r => release = r)
     const fake = fakeClassifier(calls), classify = fake.runtime.classify
     fake.runtime.classify = async (...args: any[]) => { if (!calls.length) { began(); await gate } return classify(...args) }
-    const owner = attachMonitoringPhase1(pi, { root: dir, config: parseMonitoringAttachConfig({ ...admitted(), budget: { ...admitted().budget, maxCalls: 2 } }), classifier: fake })
+    const owner = attachMonitoringPhase1(pi, { root: dir, config: parseMonitoringAttachConfig({ ...admitted(dir), budget: { ...admitted().budget, maxCalls: 2 } }), classifier: fake })
     try {
       if (owner.stage !== 'observe') throw Error('observe missing')
       pi.emit('session_start'); pi.emit('input', { text: 'old input', source: 'interactive' }); await ready
@@ -290,14 +306,14 @@ describe('phase 1 offline attachment', () => {
   })
   test('tree completion resumes, replacement is closed, off registers nothing; status command is read-only', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'lh-status-')), pi = hooks(), calls: any[] = [], fake = fakeClassifier(calls)
-    const owner = attachMonitoringPhase1(pi, { root: dir, config: admitted(), classifier: fake })
+    const owner = attachMonitoringPhase1(pi, { root: dir, config: admitted(dir), classifier: fake })
     try {
       if (owner.stage !== 'observe') throw Error('observe missing')
       pi.emit('session_start'); pi.emit('session_before_tree'); pi.emit('session_tree'); pi.emit('input', { text: 'after tree', source: 'interactive' }); await owner.idle()
       expect(calls).toHaveLength(1); expect(owner.status().generation).toBe(2)
       pi.emit('session_before_fork'); pi.emit('session_start'); expect(owner.status().reason).toBe('session_replaced_reload_required')
       const off = hooks(); installMonitoringPhase1(off as any, dir); expect(off.commands.size).toBe(0); expect(off.map.size).toBe(0)
-      mkdirSync(join(dir, '.lazy-harness'), { recursive: true }); writeFileSync(join(dir, '.lazy-harness/monitoring-attach.json'), JSON.stringify({ ...admitted(), observeLog: false }))
+      mkdirSync(join(dir, '.lazy-harness'), { recursive: true }); writeFileSync(join(dir, '.lazy-harness/monitoring-attach.json'), JSON.stringify({ ...admitted(dir), observeLog: false }))
       const installed = hooks({ modelRegistry: { ...fake.runtime, getModelOfType: () => fake.model } }); installMonitoringPhase1(installed as any, dir)
       await Promise.all(installed.emit('session_start'))
       const before = calls.length, messages: string[] = []
@@ -312,7 +328,7 @@ describe('phase 1 offline attachment', () => {
     const messages = Array.from({ length: 600 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: [{ type: 'text', text: `message ${i}` }], timestamp: i }))
     const branch = messages.map((_, i) => ({ id: `e${i}`, parentId: i ? `e${i - 1}` : null, type: 'message' }))
     const pi = hooks({ sessionManager: { getSessionId: () => 'long-session', getLeafId: () => 'e599', getBranch: () => branch, buildSessionProjection: () => ({ messages }) } })
-    const calls: any[] = [], owner = attachMonitoringPhase1(pi, { root: tmpdir(), config: admitted(), classifier: fakeClassifier(calls) })
+    const calls: any[] = [], owner = attachMonitoringPhase1(pi, { root: fixtureRoot, config: admitted(), classifier: fakeClassifier(calls) })
     try {
       if (owner.stage !== 'observe') throw Error('observe missing')
       pi.emit('session_start'); pi.emit('input', { text: 'Which project facts matter?', source: 'interactive' }); await owner.idle()
@@ -343,7 +359,7 @@ describe('phase 1 offline attachment', () => {
   test('classifier failure records a bounded failure class (no provider text) in status and outcome', async () => {
     const pi = hooks(), calls: any[] = []
     const failing: any = { model: fakeModel, runtime: { async classify(model: any) { calls.push(1); return { ...fakeModel, model: model.id, stopReason: 'error', errorMessage: '401 Unauthorized: secret-bearing provider text', answers: {} } } } }
-    const owner = attachMonitoringPhase1(pi, { root: tmpdir(), config: admitted(), classifier: failing })
+    const owner = attachMonitoringPhase1(pi, { root: fixtureRoot, config: admitted(), classifier: failing })
     try {
       if (owner.stage !== 'observe') throw Error('observe missing')
       pi.emit('session_start'); pi.emit('input', { text: 'Which project facts matter?', source: 'interactive' }); await owner.idle()
@@ -357,7 +373,7 @@ describe('phase 1 offline attachment', () => {
   test('a judgement slower than one second is not aborted by the selection job deadline (regression: live classifier_uncertain:aborted)', async () => {
     const pi = hooks(), calls: any[] = []
     const slow: any = { model: fakeModel, runtime: { async classify(model: any, body: any, options: any) { calls.push(1); await new Promise(r => setTimeout(r, 1500)); if (options.signal?.aborted) return { ...fakeModel, model: model.id, stopReason: 'aborted', answers: {} }; return { ...fakeModel, model: model.id, stopReason: 'stop', answers: Object.fromEntries(Object.entries(body.questions).map(([key, q]: any) => [key, q.type === 'choice' ? { type: 'choice', choice: 'run', confidence: 0.9 } : { type: 'bool', probability: 1 }])) } } } }
-    const owner = attachMonitoringPhase1(pi, { root: tmpdir(), config: admitted(), classifier: slow })
+    const owner = attachMonitoringPhase1(pi, { root: fixtureRoot, config: admitted(), classifier: slow })
     try {
       if (owner.stage !== 'observe') throw Error('observe missing')
       pi.emit('session_start'); pi.emit('input', { text: 'Which project facts matter?', source: 'interactive' }); await owner.idle()
@@ -368,7 +384,7 @@ describe('phase 1 offline attachment', () => {
     } finally { await owner.close() }
   })
   test('event budget: a long-running session keeps judging after more than 2048 frames (regression: window stopped with event_budget)', async () => {
-    const pi = hooks(), calls: any[] = [], owner = attachMonitoringPhase1(pi, { root: tmpdir(), config: admitted(), classifier: fakeClassifier(calls) })
+    const pi = hooks(), calls: any[] = [], owner = attachMonitoringPhase1(pi, { root: fixtureRoot, config: admitted(), classifier: fakeClassifier(calls) })
     try {
       if (owner.stage !== 'observe') throw Error('observe missing')
       pi.emit('session_start')
@@ -382,8 +398,8 @@ describe('phase 1 offline attachment', () => {
   test('queued follow-up/steer inputs are logged as skipped with a reason (regression: no line for a mid-run message)', async () => {
     const pi = hooks(), calls: any[] = []
     const slow: any = { model: fakeModel, runtime: { async classify(model: any, body: any) { calls.push(1); await new Promise(r => setTimeout(r, 300)); return { ...fakeModel, model: model.id, stopReason: 'stop', answers: Object.fromEntries(Object.entries(body.questions).map(([key, q]: any) => [key, q.type === 'choice' ? { type: 'choice', choice: 'skip', confidence: 0.6 } : { type: 'bool', probability: 0.1 }])) } } } }
-    const config = parseMonitoringAttachConfig({ observeLog: false, references: { stage: 'observe' }, budget: { maxCalls: 6, timeoutMs: 1000, maxReservedTokens: 200000, maxReservedUsd: 1 } })
-    const owner = attachMonitoringPhase1(pi, { root: tmpdir(), config, classifier: slow })
+    const config = parseMonitoringAttachConfig({ observeLog: false, references: { stage: 'observe' }, catalog: fixtureCatalog(), budget: { maxCalls: 6, timeoutMs: 1000, maxReservedTokens: 200000, maxReservedUsd: 1 } })
+    const owner = attachMonitoringPhase1(pi, { root: fixtureRoot, config, classifier: slow })
     try {
       if (owner.stage !== 'observe') throw Error('observe missing')
       const a = { role: 'assistant', content: [{ type: 'text', text: 'working' }], timestamp: 1 }

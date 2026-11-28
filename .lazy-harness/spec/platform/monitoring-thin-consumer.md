@@ -34,6 +34,45 @@ User-confirmed: 2026-11-13, option A. Phase 1 only; no live activation or paid c
   - `.lazy-harness/tests/monitoring-attach-phase1.md`
   - `.lazy-harness/tests/test-strategy.xml`
 
+## Non-framework hosts and package provenance — issue #54 (2026-11-28)
+
+User-approved; confidence: code-evidence and offline synthetic fixtures, not macOS execution or provider quality.
+This section supersedes the earlier project-enable empty-catalog behavior and host-labelled package HEAD.
+Project enable keeps available defaults and explicit `--doc` selection. When neither yields documents
+and no explicit `--doc` was given (including `--no-default-docs` alone), it uses the **same**
+`automaticCatalog` implementation as global mode on the host root: direct ssot then decisions candidates,
+Rule digest first, smaller first, lexical tie-break, <=16 docs, <=8192 bytes each, <=12288 bytes total.
+No eligible docs refuses before any write: `no_catalog_documents`, add records under
+`.lazy-harness/ssot` or `.lazy-harness/decisions`, or pass `--doc`. CLI and Pi share this behavior.
+Existing project files are never expanded during resolution. An observe config whose admitted catalog
+is empty resolves OFF with `no_catalog_documents`; production emits one notice, never imports vendor,
+looks up a classifier or classifies. Direct composition also guards emptiness before model binding.
+After update, explicitly run `lazy monitoring enable --force`, review the diff and `/reload` to replace
+an old empty catalog. Refusal leaves even an existing config unchanged.
+
+Report separates Host project HEAD/dirty from lazy-harness package root/HEAD/dirty/version, submodule
+status in that package root, and monitoring manifest version. Runtime derives package root from the
+executing extension's import.meta.url (the same source-layout root as MONITORING_ROOT), and status
+saves that allowlisted metadata. Collector prefers saved runtime provenance, then configured Pi package
+paths, its source-layout package, then the install cache (`~/.cache/lazy-harness/source`, XDG-aware).
+Unavailable candidates are not invented; missing package is `not found`, non-checkout Git is unavailable.
+Saved status remains explicitly stale evidence, not proof of the currently loaded extension after reload.
+Only bounded package/settings/manifest metadata is read; only name/version fields are projected, paths
+are home-redacted and the existing outbound credential refusal remains authoritative.
+
+### Host fix Implementation map
+
+- `monitoring/manage.ts`: `manageMonitoring` shares `global.ts` `automaticCatalog`; no empty publication.
+- `monitoring/global.ts`: `resolveMonitoring` empty project/global off guard; `index.ts` `attachMonitoringPhase1` guards direct composition.
+- `monitoring/package-root.ts`: `HARNESS_PACKAGE_ROOT`; `load.ts` and `index.ts` status identify the executing package.
+- `.lazy-harness/scripts/monitoring-report-package.ts`: `resolveReportPackage`; `monitoring-report.ts` `collectReport` runs package Git/submodule separately; `monitoring-report-data.ts` `projectStatus` allowlists packageRoot.
+- Protection: `packages/lazy-harness-pi/tests/monitoring-global.test.ts`, `monitoring-report.test.ts`; lifecycle/install fixtures now contain eligible synthetic documents rather than relying on empty catalogs.
+- Cross-layer TDD: `.lazy-harness/tests/monitoring-attach-phase1.md`; graph ids `kg_monitoring_host54_catalog`, `kg_monitoring_host54_report`, `kg_monitoring_host54_tests`.
+
+Discovery capture / Rule placement: this SDD is primary, TDD supplies the layer matrix, planning one
+continuation; no independent operating rule, dependency, lockfile, module pin or ADR 0064 change.
+Zero real model calls including Reader; direct bounded inspection honors the explicit prohibition.
+
 ## Fabric compaction coexistence
 
 User-approved 2026-11-14; confidence: code-evidence + offline SDK evidence, not live qualification.

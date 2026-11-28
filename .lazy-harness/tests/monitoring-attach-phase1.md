@@ -21,6 +21,39 @@
   - `.lazy-harness/spec/platform/monitoring-thin-consumer.md`
   - `.lazy-harness/tests/test-strategy.xml`
 
+## Host catalog and report regression — issue #54 (2026-11-28)
+
+Reference: https://github.com/lazy-dinosaur/lazy-harness/issues/54.
+Primary contract: `.lazy-harness/spec/platform/monitoring-thin-consumer.md` (Non-framework hosts).
+
+| Layer | Judgment |
+| --- | --- |
+| SDD | Independent delta: project enable fallback, composition empty-catalog guard, package provenance report; updated primary SDD. |
+| BDD | User-visible enable/refusal/recovery and report headings documented in README/macOS checklist; no separate behavior model delta. |
+| SSOT | No independent delta: existing budget/schema/privacy and record ownership remain authoritative. |
+| DDD | No independent delta: no domain entities or business rules changed. |
+
+Offline Bun protection: host lacking framework defaults writes exactly shared auto selection; bare
+`--no-default-docs` and Pi control parity; no eligible records refuses enable/force/dry-run and creates
+nothing, preserving old empty config on refusal; explicit docs retain admission tests. Existing funded
+`catalog: []` stays off despite eligible host records: zero vendor imports, classifier lookups/calls,
+one notice over repeated session starts and status reason `no_catalog_documents`. Global empty guard
+and all existing byte/path/privacy/lifecycle fences remain tested. Report fixture uses a distinct temp
+package root saved as runtime provenance and verifies host HEAD/dirty vs package HEAD/dirty, version,
+manifest allowlist, submodule command cwd, home redaction, settings fallback and honest not-found.
+Legacy observe fixtures now include real synthetic catalog documents so they still exercise attachment,
+registry rejection, readiness, compaction and budget behavior instead of the new empty guard.
+
+### Host fix Implementation map
+
+- `packages/lazy-harness-pi/tests/monitoring-global.test.ts`: issue #54 catalog/refusal/no-call cases.
+- `packages/lazy-harness-pi/tests/monitoring-report.test.ts`: issue #54 separate-root report case.
+- `packages/lazy-harness-pi/tests/monitoring-attach-phase1.test.ts`: isolated lifecycle catalog fixtures.
+- `packages/lazy-harness-pi/tests/monitoring-install.test.ts`: eligible-doc missing-vendor fixtures.
+- `packages/lazy-harness-pi/tests/monitoring-manage.test.ts`: refusal and explicit-doc protection.
+- Validation: monitoring attach (97 tests), Pi capture (33 plus monitoring suite), Reader SDK (1 test), Pi typecheck and explicit 19-file lazy check pass. Clean origin/main `0a18061` full lazy test exits 0 and record-lint reports 211/211 clean: the reported host-validation-isolation broken-record-ref has already been fixed upstream; no repair is included here.
+- No real model/provider calls, including Reader; temporary project/HOME fixtures only. No macOS execution claim.
+
 ## Fabric compaction coexistence regression (2026-11-14, approved)
 
 Primary contract: `.lazy-harness/spec/platform/monitoring-thin-consumer.md#fabric-compaction-coexistence`.

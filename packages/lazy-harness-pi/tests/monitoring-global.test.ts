@@ -1,4 +1,40 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
+
+test('#54 project enable reuses automatic catalog, including no-default-docs; slash parity', () => {
+  put('.lazy-harness/ssot/project.md', '## Rule digest\nHost fact')
+  put('.lazy-harness/decisions/choice.md', '# Choice')
+  const expected = automaticCatalog(root).map(({ id, path }) => ({ id, path }))
+  run('enable')
+  expect(JSON.parse(readFileSync(join(root, '.lazy-harness/monitoring-attach.json'), 'utf8')).catalog).toEqual(expected)
+  run('enable', '--no-default-docs', '--force')
+  expect(resolveMonitoring(root).config.catalog).toEqual(expected)
+  run('disable')
+  handleMonitoringControl('enable', root, { notify: t => messages.push(t) })
+  expect(resolveMonitoring(root).config.catalog).toEqual(expected)
+})
+test('#54 no eligible documents refuses enable/force/dry-run and writes nothing', () => {
+  for (const flags of [[], ['--no-default-docs'], ['--force'], ['--dry-run']]) {
+    expect(() => run('enable', ...flags)).toThrow('no_catalog_documents')
+    expect(existsSync(join(root, '.lazy-harness'))).toBe(false)
+  }
+  put('.lazy-harness/monitoring-attach.json', '{"references":{"stage":"observe"},"catalog":[]}')
+  const before = readFileSync(join(root, '.lazy-harness/monitoring-attach.json'), 'utf8')
+  expect(() => run('enable', '--force')).toThrow('no_catalog_documents')
+  expect(readFileSync(join(root, '.lazy-harness/monitoring-attach.json'), 'utf8')).toBe(before)
+})
+test('#54 existing empty project catalog never loads vendor or looks up/calls classifier; one notice', async () => {
+  put('.lazy-harness/ssot/identity.md') // Existing catalogs must NOT silently auto-expand.
+  put('.lazy-harness/monitoring-attach.json', '{"references":{"stage":"observe"},"catalog":[],"budget":{"maxCalls":100,"maxReservedUsd":1,"maxReservedTokens":1000000}}')
+  const pi = fakePi(); let calls = 0, imports = 0
+  installOptionalMonitoring(pi as any, root, async () => { imports++; throw Error('not allowed') })
+  const ctx = { ui: { notify: (t: string) => messages.push(t) }, modelRegistry: { classify() { calls++ }, getModelOfType() { calls++ } } }
+  for (let i = 0; i < 2; i++) for (const fn of pi.hooks.get('session_start') ?? []) await fn({}, ctx)
+  expect(messages).toEqual(['Monitoring off: no_catalog_documents'])
+  await pi.commands.get('monitoring').handler('status', ctx)
+  expect(JSON.parse(messages.at(-1)!)).toMatchObject({ stage: 'off', ready: false, attached: false, reason: 'no_catalog_documents', configSource: 'project' })
+  expect(calls).toBe(0); expect(imports).toBe(0)
+})
+
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -104,7 +140,7 @@ test('Pi global controls current root only, notify reload; status source global/
   await pi.commands.get('monitoring').handler('status', { ui }); expect(JSON.parse(messages.at(-1)!).configSource).toBe('global')
   handleMonitoringControl('disable --global', root, ui); const off = fakePi(); installOptionalMonitoring(off as any, root)
   await off.commands.get('monitoring').handler('status', { ui }); expect(JSON.parse(messages.at(-1)!).configSource).toBe('off')
-  put('.lazy-harness/monitoring-attach.json', JSON.stringify(parseMonitoringAttachConfig({ references: { stage: 'observe' }, observeLog: false })))
+  put('.lazy-harness/monitoring-attach.json', JSON.stringify(parseMonitoringAttachConfig({ references: { stage: 'observe' }, observeLog: false, catalog: [{ id: 'ssot:identity', path: '.lazy-harness/ssot/identity.md' }] })))
   const project = fakePi(); installMonitoringPhase1(project as any, root); await project.commands.get('monitoring').handler('status', { ui }); expect(JSON.parse(messages.at(-1)!).configSource).toBe('project')
 })
 test('HOME fallback, invalid global cannot override project, unsafe project presence fails closed', () => {
@@ -112,7 +148,7 @@ test('HOME fallback, invalid global cannot override project, unsafe project pres
   expect(globalConfigPath()).toBe(join(temp, '.config/lazy-harness/monitoring.json'))
   save({ ...globalRaw(), extra: true }); put('.lazy-harness/ssot/identity.md')
   put('.lazy-harness/monitoring-attach.json', '{"references":{"stage":"observe"},"catalog":[]}')
-  expect(resolveMonitoring(root)).toMatchObject({ configSource: 'project', reason: 'project_config', config: { references: { stage: 'observe' }, catalog: [] } })
+  expect(resolveMonitoring(root)).toMatchObject({ configSource: 'project', reason: 'no_catalog_documents', config: { references: { stage: 'off' }, catalog: [] } })
   rmSync(join(root, '.lazy-harness/monitoring-attach.json')); symlinkSync(join(temp, 'missing'), join(root, '.lazy-harness/monitoring-attach.json'))
   expect(resolveMonitoring(root)).toMatchObject({ configSource: 'project', reason: 'invalid_monitoring_config', config: { references: { stage: 'off' } } })
 })

@@ -128,7 +128,14 @@ lazy monitoring config
 ```
 Pi also offers `/monitoring enable` and `/monitoring disable` with the same defaults/validation and
 an explicit reload reminder (never auto-reloads). Enable admits existing ownership + ADR 0062 records,
-skipping missing defaults with a notice. Default reservations: 100 calls, concurrency 1, queue 2,
+skipping missing defaults with a notice. Non-lazy-harness host projects automatically select from their
+own direct `.lazy-harness/ssot/*.md` and `.lazy-harness/decisions/*.md` records when no defaults or
+explicit `--doc` are selected (also with `--no-default-docs` alone), using the global catalog limits.
+If none qualify, enable refuses with `no_catalog_documents` and writes nothing. Add a small UTF-8
+record under those directories or pass `--doc PATH`. After updating an existing empty catalog, run
+`lazy monitoring enable --force`, review its diff, then `/reload`. Empty catalogs remain off and
+make zero classifier calls; runtime never silently expands an existing project catalog.
+Default reservations: 100 calls, concurrency 1, queue 2,
 1,000,000 tokens, USD 0.05. The command itself makes no model calls; observation after reload can spend
 within that budget. Use repeated `--doc PATH`, `--no-default-docs`, `--calls N`, `--usd X`, or
 `--read-format F` to customize. Existing files require `--force` after reviewing the displayed diff.

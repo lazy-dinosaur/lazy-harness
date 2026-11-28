@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { parseMonitoringAttachConfig, type MonitoringAttachConfig } from './config.ts'
 import { admitCatalog } from './catalog.ts'
-import { resolveMonitoring } from './global.ts'
+import { automaticCatalog, resolveMonitoring } from './global.ts'
 import { manageGlobalMonitoring } from './global-manage.ts'
 
 export const CONFIG_PATH = '.lazy-harness/monitoring-attach.json'
@@ -127,6 +127,8 @@ export function manageMonitoring(root: string, args: string[], deps: ManageDeps 
     const layer = path.split('/')[1], name = basename(path).replace(/\.(md|xml)$/, '').toLowerCase()
     if (!catalog.some(d => d.path === path)) catalog.push({ id: `${layer === 'decisions' ? 'adr' : layer}:${name}`, path })
   }
+  if (!catalog.length && !o.docs.length) catalog.push(...automaticCatalog(root).map(({ id, path }) => ({ id, path })))
+  if (!catalog.length) throw Error('no_catalog_documents: add records under .lazy-harness/ssot or .lazy-harness/decisions, or pass --doc. Nothing written.')
   const config = parseMonitoringAttachConfig({ references: { stage: 'observe' }, catalog, readFormat: o.format ?? detectReadFormat(deps.settingsFile), budget: { maxCalls: o.calls, maxConcurrent: 1, maxQueued: 2, maxReservedTokens: 1000000, maxReservedUsd: o.usd } })
   admitCatalog(root, config)
   const next = json(config)

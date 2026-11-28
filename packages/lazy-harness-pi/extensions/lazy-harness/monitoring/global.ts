@@ -67,6 +67,7 @@ export function resolveMonitoring(root: string): EffectiveMonitoring {
     if (project !== undefined) {
       source = 'project'
       const config = parseMonitoringAttachConfig(JSON.parse(project))
+      if (config.references.stage === 'observe' && !admitCatalog(root, config).documents.length) return result({ ...config, references: { stage: 'off' } }, 'no_catalog_documents')
       // Membership is diagnostic only here; invalid global input cannot override the project.
       try {
         const text = configText(globalConfigPath())

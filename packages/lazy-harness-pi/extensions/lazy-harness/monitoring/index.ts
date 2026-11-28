@@ -1,4 +1,3 @@
-import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent'
 import { startMonitoringComposition, references, prepareMonitoringBindings, createHandlerWorkerPort, bindReadRecordPort, exposeReadRecordPort, bindReportPort, exposeReportPort, canonicalJsonHash, type PortMajors } from '../../../../../vendor/lazy-harness-monitoring/composition.ts'
@@ -15,9 +14,10 @@ import { createObservation } from './observation.ts'
 import { observationHash } from './observe-log.ts'
 import { notifyMonitoringStatus } from './status-save.ts'
 import { resolveMonitoring } from './global.ts'
+import { HARNESS_PACKAGE_ROOT } from './package-root.ts'
 import { handleMonitoringControl } from './manage.ts'
 
-export const MONITORING_ROOT = fileURLToPath(new URL('../../../../../vendor/lazy-harness-monitoring/', import.meta.url))
+export const MONITORING_ROOT = resolve(HARNESS_PACKAGE_ROOT, 'vendor/lazy-harness-monitoring')
 // Major support is independent of availability/activation. Full inventory required by module loader.
 /** Long real sessions exceed the observer's default maxMessages (128) and would mark every snapshot unavailable.
  * Tail mode keeps the newest messages within the byte bound so the snapshot stays available; U1 reads only
@@ -40,7 +40,7 @@ export type AttachOptions = { root: string; config?: MonitoringAttachConfig; mod
 export function attachMonitoringPhase1(pi: PiHooks, options: AttachOptions) {
   return startMonitoringComposition(options.moduleRoot ?? MONITORING_ROOT, options.majors ?? HOST_PORT_MAJORS, () => {
     const config = options.config ? parseMonitoringAttachConfig(options.config) : readMonitoringAttachConfig(options.root)
-    if (config.references.stage === 'off') return { stage: 'off' as const, async close() {}, async idle() {} }
+    if (config.references.stage === 'off' || !admitCatalog(options.root, config).documents.length) return { stage: 'off' as const, reason: config.references.stage === 'off' ? 'disabled' : 'no_catalog_documents', async close() {}, async idle() {} }
     if (config.references.stage !== 'observe' || !options.classifier) throw Error('observe requires an admitted Pi classifier')
     return composeObserve(pi, options.root, config, options.classifier)
   })
@@ -152,7 +152,7 @@ export function installMonitoringPhase1(pi: ExtensionAPI, root: string) {
   const scopedPi = { on(name: string, handler: (event: any, ctx: any) => unknown) { const list = handlers.get(name) ?? []; list.push(handler); handlers.set(name, list); return () => { const i = list.indexOf(handler); if (i >= 0) list.splice(i, 1) } } }
   pi.registerCommand?.('monitoring', { description: 'Monitoring enable/disable and status (no model calls)', handler: async (args, ctx) => {
     if (handleMonitoringControl(args, root, ctx.ui)) return
-    await notifyMonitoringStatus(args, ctx.ui, root, config.observeLog, () => ({ ...(owner?.stage === 'observe' ? owner.status() : { attached: false, paused: false, rebuilding: false, ready: false, stage: 'observe', reason: 'awaiting_session_start' }), configSource: effective.configSource, configReason: effective.reason, allowlistMember: effective.allowlistMember }))
+    await notifyMonitoringStatus(args, ctx.ui, root, config.observeLog, () => ({ ...(owner?.stage === 'observe' ? owner.status() : { attached: false, paused: false, rebuilding: false, ready: false, stage: 'observe', reason: 'awaiting_session_start' }), packageRoot: HARNESS_PACKAGE_ROOT, configSource: effective.configSource, configReason: effective.reason, allowlistMember: effective.allowlistMember }))
   } })
   // Register synchronously; forward the actual session_start only AFTER context registry admission.
   // No fabricated frame/session or handler added too late to see its initiating event.

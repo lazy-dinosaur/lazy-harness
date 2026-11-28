@@ -24,7 +24,7 @@ export function projectObserve(value: unknown): Obj | null {
   return result
 }
 export function projectStatus(value: unknown): Obj {
-  const v = obj(value), result: Obj = pick(v, ['stage', 'reason', 'installHint', 'configReason'], ['generation'])
+  const v = obj(value), result: Obj = pick(v, ['stage', 'reason', 'installHint', 'configReason', 'packageRoot'], ['generation'])
   if (['project', 'global', 'off'].includes(v.configSource)) result.configSource = v.configSource
   for (const k of ['attached', 'paused', 'rebuilding', 'ready', 'classifierStopped', 'allowlistMember']) if (typeof v[k] === 'boolean') result[k] = v[k]
   result.window = pick(v.window, ['state', 'lastReason'], ['sources', 'bytes', 'renewals'])
