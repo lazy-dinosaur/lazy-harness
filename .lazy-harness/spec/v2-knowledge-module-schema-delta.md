@@ -2792,6 +2792,12 @@ Why: a host-specific example is a hard-coded answer (the model copies it instead
 - Scope (user "추천대로" = 2A, 2026-11-14): this rule is recorded for the knowledge module only. Other modules (monitoring: LH-1; connection contract: LH-5) own their prompts; they are only informed, not bound by this section.
 - Supersedes the example text (not the rules) of the sections "Stage-4 writer rules (prompt/10)", "Stage-5 modality verdict advisory … (prompt/11)" and "Stage-5 imported-condition check; Must-not actor rule (prompt/12)".
 
+## Stage-4 writer input: line-numbered source only (prompt/15)
+
+- Decision (user "추천대로 진행해봐 그러면", 2026-11-14, knowledge #74 option A): the writer request carries the single line-numbered source (`source_context_policy.projection(unit, source, lines=True)`, source-lines/1) and no per-line `anchor_catalog`. The writer output (`fact`/`keywords`/`source_ranges`/`reason`/`why`) has no anchor field, so the catalog (95.8 KB of a 144 KB D14 request) was unused input that pushed documents over ≈20 KB past the write budget (`E_WRITER_BOUND`). The shared guidance sentence "select exact source-bound anchor IDs" is derived for the writer to "cite the exact numbered source line ranges (source_ranges)"; a drift in that sentence stops import. Source is never truncated. `unit-writer-prompt/14` → `/15`.
+- Code: `lazy-dinosaur/lazy-harness-knowledge` https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/75 (merged, `16db877`): `packages/core/src/writer_worker.py#build_request` and the SYSTEM derivation; protection `packages/core/tests/test_writer_source_lines_offline.py`.
+- Not yet re-measured: the stage-4 pass (D03/D05 65/76) was measured on /14. D06 under /15 (`p2-ov-write-2`) differs in 18 of 19 sentences (the writer is not deterministic) with 2 empty and 1 meaning change; a controlled /14-vs-/15 comparison is still open.
+
 ## Stage-4 writer rules without illustrative examples (prompt/14)
 
 User-confirmed ("a으로 가봐 그러면", 2026-11-14): the rule-illustrating examples added for stage 4 (prompt/10–13) are removed — their effect was never measured on uncontaminated documents and examples invite the model to copy a shape instead of applying the rule. The six stage-4 rules (actor kept, one item, force kept, code values kept, decision items, Must-not actor) are stated as rules only. The format examples that predate stage 4 (output JSON, IF/THEN grammar good/bad) stay — they define the output form, not the content. A neutral example is added back only for a rule that a measurement on unused documents shows is not followed.
