@@ -338,6 +338,19 @@ Recorded in the new repository's `MIGRATION.md` (commit 7b63eba):
 
 - `p2-s6-4` (D03 on the D05 knowledge; install fix https://github.com/lazy-dinosaur/lazy-harness-knowledge/pull/64, merged `dc64823`: an approved `persisted` subject absent from this module DB is registered under its fixed id): 41 recorded, 8 held before store, **40 re-found at rank 1, path correct 40/40**; 1 ledger entry `rejected_input` at worktime (`E_CLAIM_QUOTE`). DB after both documents: 69 fragments (고객 28, 채팅 38, 기기관리 2, 계정 1), 69 absorptions, **every decision a plain `add`** — no merge, update or contradiction. Restored-dump check (trigram similarity > 0.45 within one subject, read-only): **3 near-duplicate pairs stored as separate adds** — 0.84 "외부 채널 세션 (자격 증명)은 공유 자격 증명으로 모든 PC에 자유롭게 복사되어서는 안 된다", 0.77 tracked-department room access (IF/THEN), 0.58 MEDIVANCE rooms excluded from visible/unread/push policy. In every pair the later fact's digestion excerpt contained the earlier one and Jev judged is_new low (0.06 / 0.18 / 0.11), yet each was stored: this is the confirmed contra06 rule (store_pg._command, user "a" 2026-10-02) — a judge's duplicate never drops an add; it is recorded (2 fragments flagged possible_duplicate), only exact matches are dropped, and "cleanup merges the rest later". No fragment-level cleanup job exists yet (maintenance merges subjects/domains only). **Gap against the confirmed contract** (user question 2026-11-14 "의미를 분석해서 저장하면서 모순이 되는거 이미 저장된걸 찾아서 하기로 한거 아니야?"): event contract §5 (user-confirmed 2026-09-24) puts conflict detection at digestion — re-judge duplicate (is_new) AND contradiction (contradicted) against the current canon, plus in-unit consistency; the planning line "store (merge / update / conflict / new)" says the same. Code today: digestion re-asks only `is_new` (`REJUDGED_AT_DIGESTION`), the add is then kept by contra06, and `store_pg.scan_contradictions` exists with no stage-6 caller, so no store-time merge or contradiction happened. Fix plan pending user approval.
 
+## Milestones and issues (2026-11-14, user "기획대로 제대로 이슈나 마일스톤이나 정확하게 만들고 문서화도 제대로 시켜서 안헷갈리게해")
+
+GitHub `lazy-dinosaur/lazy-harness-knowledge` milestones follow umbrella #1 phases (P0 and P4 are done and have no milestone):
+
+| Milestone | Issues | Opens when |
+|---|---|---|
+| 1 `P1 단계별 검증 — 기준선 완료 (1~7단계)` | #22 stage runner; #65 stage 6 tracker (subs #66 digestion conflict check wiring, #67 rerun); #68 stage 7 completion | now (stages 1–5 passed) |
+| 2 `P2 이름 짓기 흔들림` | #20 | — |
+| 3 `P3 정리 역할 — 합치기·나누기·없애기` | #69 fragment duplicate cleanup (contra06 follow-up), #70 domain/subject merge·split·upper groups | after stage 7 baseline (stagewise plan 7단계 (b)) |
+| 4 `P5 실사용 수용` | none yet | after P1–P3 |
+
+Cross-cutting: #24 unverified ledger (stage-6 items added). The stage-6 plan-vs-code table lives in `planning/v2-stagewise-verification-plan.md` 6단계 "기획 대비 현재"; this file keeps per-run results. Order inside P1: #66 → #67 → user stage-6 pass → #68.
+
 ## Target layout (same shape as monitoring)
 
 | Path | Owns | From |
