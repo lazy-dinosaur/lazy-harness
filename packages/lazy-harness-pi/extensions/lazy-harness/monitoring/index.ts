@@ -82,7 +82,16 @@ function composeObserve(pi: PiHooks, root: string, config: MonitoringAttachConfi
     capture(read) { const d = catalog.documents.find(d => resolve(root, d.path) === resolve(read.cwd, read.call.input.path)); return d && catalog.isCurrent() ? captureRecord(root, d.path) : undefined },
     resolveDocument(read, hash) { const d = catalog.documents.find(d => resolve(root, d.path) === resolve(read.cwd, read.call.input.path) && d.version === hash); return d ? { documentId: d.id, documentVersion: d.version, namespace: 'lazy-harness', sourceRecordId: d.path } : undefined }, record: reads.record,
   })
-  let attestor = makeAttestor(), needsPipeline = false, windowRenewals = 0
+  let attestor = makeAttestor(), needsPipeline = false, windowRenewals = 0, gapPending = false
+  let sourceGaps = 0, sourceGapRecoveries = 0
+  let lastFrame: Parameters<typeof pipeline.accept>[0] | undefined
+  function sourceGap(cause: string) {
+    if (closed || gapPending) return
+    // A fence, not a session stop: retain model usage and discard all old-generation results.
+    gapPending = true; sourceGaps++
+    observation.sourceGap(lastFrame?.id, cause)
+    retire(); reason = 'source_gap'
+  }
   function retire() {
     generation++; context = undefined; attestor.close()
     if (!needsPipeline) {
@@ -103,9 +112,10 @@ function composeObserve(pi: PiHooks, root: string, config: MonitoringAttachConfi
     return undefined
   })
   createPiObservationExtension({ enabled: true, observer })(pi)
-  const detach = attachPiFrames(pi, observer, { halt: () => { if (!closed) stop('missing_source_frame') }, accept(frame, progress) {
+  const detach = attachPiFrames(pi, observer, { halt: () => sourceGap('missing_source_frame'), accept(frame, progress) {
     if (closed) return
-    observation.frame(frame)
+    if (lastFrame && frame.cursor !== lastFrame.cursor + 1) sourceGap('cursor_gap')
+    observation.frame(frame); lastFrame = frame
     if (frame.sourceEvent === 'input') observation.sweep(pipeline.selection.traces, config.budget.timeoutMs + JOB_TIMEOUT_MARGIN_MS + SWEEP_GRACE_MS, pipeline.coordinator.traces)
     if (frame.sourceEvent === 'session_start' && started) { stop('session_replaced_reload_required'); return }
     if (frame.sourceEvent === 'session_start') { started = true; sessionId = frame.sessionId; reason = null }
@@ -113,7 +123,8 @@ function composeObserve(pi: PiHooks, root: string, config: MonitoringAttachConfi
     if (paused) return
     if (!started || sessionId !== frame.sessionId || !catalog.isCurrent()) { stop('scope_or_catalog_unavailable'); return }
     // Distinct reason: an unavailable snapshot/payload is not a scope or catalog change.
-    if (!frame.available || !frame.snapshot.available) { stop('frame_unavailable'); return }
+    if (!frame.available || !frame.snapshot.available) { sourceGap('frame_unavailable'); return }
+    if (gapPending && frame.sourceEvent !== 'input') return
     // The module window and coordinator each stop permanently after maxEvents (2048) frames, and every Pi event counts
     // (streaming deltas included), so a long session silently stops judging. Renew at a user-input boundary: the
     // old pipeline is retired like a fence (late results discarded), the session model budget is NOT reset.
@@ -126,7 +137,8 @@ function composeObserve(pi: PiHooks, root: string, config: MonitoringAttachConfi
       pipeline = makePipeline(); attestor = makeAttestor(); needsPipeline = false
       // Public start ports admit the real next frame without fabricating a session_start.
       const start = { sessionId: frame.sessionId, binding: frame.binding, afterCursor: frame.cursor - 1 }
-      pipeline.window.start(start); pipeline.coordinator.start(start); reason = null
+      pipeline.window.start(start); pipeline.coordinator.start(start)
+      if (gapPending) { gapPending = false; sourceGapRecoveries++; reason = 'source_gap_recovered' } else reason = null
     }
     context = { scope, sourceRevision: canonicalJsonHash(catalog.documents.map(d => [d.id, d.version])), grantRevision: 'phase1-u1-observe-v1', completeThroughCursor: frame.cursor, available: true }
     // Hook provenance is main-session only. This feed never accepts Reader/worker summaries.
@@ -137,12 +149,22 @@ function composeObserve(pi: PiHooks, root: string, config: MonitoringAttachConfi
   } })
   // Observe cannot enqueue or inject. Keep the module-owned route uninstalled until a later active approval.
   return { stage: 'observe' as const, reads, port, report, worker, runtime, get pipeline() { return pipeline }, delivery,
-    status() { observation.sweep(pipeline.selection.traces, config.budget.timeoutMs + JOB_TIMEOUT_MARGIN_MS + SWEEP_GRACE_MS, pipeline.coordinator.traces); const attached = !closed, rebuilding = needsPipeline || draining.size > 0; return { attached, paused, rebuilding, ready: attached && !paused && !rebuilding, stage: 'observe', reason, window: (() => { const w = pipeline.window.getStatus() as any, t = pipeline.window.traces; return { state: w.state, sources: w.sources, bytes: w.bytes, lastReason: t.at(-1)?.reason ?? null, renewals: windowRenewals } })(), scope: context ? { sessionIdHash: observationHash(context.scope.sessionId), bindingGeneration: context.scope.bindingGeneration, branchGeneration: branch, compactionGeneration: compaction } : null, generation, catalog: { documents: catalog.documents.map(d => ({ id: d.id, version: d.version })), totalBytes: catalog.documents.reduce((n, d) => n + Buffer.byteLength(d.content), 0) }, watchEvents: ['input'], budget: { used: { ...model.usage }, remaining: model.remaining() }, counters: { ...observation.counters, errors: observation.counters.errors + observation.log.stats.errors }, lastOutcomes: [...observation.recent], log: { path: observation.log.path(), ...observation.log.stats }, classifierStopped: model.stopped } },
+    status() { observation.sweep(pipeline.selection.traces, config.budget.timeoutMs + JOB_TIMEOUT_MARGIN_MS + SWEEP_GRACE_MS, pipeline.coordinator.traces); const attached = !closed, rebuilding = needsPipeline || draining.size > 0; return { attached, paused, rebuilding, ready: attached && !paused && !rebuilding, stage: 'observe', reason, window: (() => { const w = pipeline.window.getStatus() as any, t = pipeline.window.traces; return { state: w.state, sources: w.sources, bytes: w.bytes, lastReason: t.at(-1)?.reason ?? null, renewals: windowRenewals } })(), scope: context ? { sessionIdHash: observationHash(context.scope.sessionId), bindingGeneration: context.scope.bindingGeneration, branchGeneration: branch, compactionGeneration: compaction } : null, generation, catalog: { documents: catalog.documents.map(d => ({ id: d.id, version: d.version, bytes: Buffer.byteLength(d.content), layer: catalogLayer(d.path) })), totalBytes: catalog.documents.reduce((n, d) => n + Buffer.byteLength(d.content), 0) }, watchEvents: ['input'], budget: { used: { ...model.usage }, remaining: model.remaining() }, counters: { ...observation.counters, sourceGaps, sourceGapRecoveries, errors: observation.counters.errors + observation.log.stats.errors }, lastOutcomes: [...observation.recent], log: { path: observation.log.path(), ...observation.log.stats }, classifierStopped: model.stopped } },
     async idle() { await pipeline.idle(); await Promise.all([...draining]); await runtime.idle(); await observer.idle(); await observation.log.idle() },
     async close() { detach(); stop(); await pipeline.idle(); await Promise.all([...draining]); await runtime.idle(); await observer.idle(); await observation.log.idle() },
   }
 }
 /** Extension startup is synchronous/off by default; the running Pi's registry is used only in explicit observe. */
+/** Record layer from the admitted catalog path `.lazy-harness/<layer>/...`; never guesses a layer it cannot read. */
+export const catalogLayer = (path: string) => /^\.lazy-harness\/(domain|spec|behavior|tests|decisions|ssot|planning)\//.exec(path)?.[1] ?? 'unknown'
+/** One synchronous notification transaction: never awaits a handler, but sinks any returned thenable's rejection so a
+ * future async handler cannot become an unhandled rejection in the Pi process. Synchronous throws still propagate. */
+export function forwardSynchronously(list: ReadonlyArray<(event: any, ctx: any) => unknown> | undefined, event: unknown, ctx: unknown) {
+  for (const handler of [...(list ?? [])]) {
+    const result: any = handler(event, ctx)
+    if (result && typeof result.then === 'function') result.then(undefined, () => { /* advisory: monitoring must not reject into Pi */ })
+  }
+}
 export function installMonitoringPhase1(pi: ExtensionAPI, root: string) {
   const effective = resolveMonitoring(root)
   const config = startMonitoringComposition(MONITORING_ROOT, HOST_PORT_MAJORS, () => effective.config)
@@ -160,7 +182,9 @@ export function installMonitoringPhase1(pi: ExtensionAPI, root: string) {
     if (name === 'session_start' && !owner) {
       owner = attachMonitoringPhase1(scopedPi, { root, config, classifier: classifierFromContext(ctx) })
     }
-    for (const handler of [...(handlers.get(name) ?? [])]) await handler(event, ctx)
+    // Observer capture and frame delivery are one synchronous notification transaction.
+    // Awaiting even `undefined` here lets concurrent streaming/UI hooks overwrite the latest frame.
+    forwardSynchronously(handlers.get(name), event, ctx)
     if (name === 'session_shutdown') void owner?.close().catch(() => { /* never delay Pi shutdown on physical model drain */ })
     return undefined
   })

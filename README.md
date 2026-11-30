@@ -190,7 +190,10 @@ These fields are metadata only, not a guarantee of available classifier budget.
 **Report results (macOS/Linux):** run `/monitoring status --save` in Pi, then
 `lazy monitoring report --issue` from the host project. Review first with
 `lazy monitoring report --issue --dry-run` (no GitHub calls). Collection makes zero model calls;
-only the explicit `--issue` submits metadata to GitHub. Never paste auth.json, keys or conversation text.
+only the explicit `--issue` submits metadata to GitHub. Reports default to a salted host label,
+numbered document aliases, byte sizes/layers, generic paths and short session hashes.
+`--show-identifiers` warns and restores identifying metadata; with `--issue` it also requires
+`--i-understand-public`. Never paste auth.json, keys or conversation text.
 Use `--out "$HOME/monitoring-report.md"` for a private file outside any Git worktree.
 
 See the [macOS checklist](packages/lazy-harness-pi/README.md#macos-monitoring-checklist)

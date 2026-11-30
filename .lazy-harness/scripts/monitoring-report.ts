@@ -1,3 +1,5 @@
+import { reportRedactor } from './monitoring-report-redact.ts'
+import { reportHostLabel } from './monitoring-private-state.ts'
 import { spawnSync } from 'node:child_process'
 import { resolveReportPackage } from './monitoring-report-package.ts'
 import { hostname, homedir, platform, arch } from 'node:os'
@@ -10,14 +12,16 @@ const run: Runner = (command, args, cwd) => {
   const r = spawnSync(command, args, { cwd, encoding: 'utf8', timeout: 15000, maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] })
   return { ok: !r.error && r.status === 0, stdout: r.stdout || '' }
 }
-export type Options = { lines: number; out?: string; issue: boolean; repo: string; dryRun: boolean }
+export type Options = { lines: number; out?: string; issue: boolean; repo: string; dryRun: boolean; showIdentifiers?: boolean; iUnderstandPublic?: boolean }
 export function parseArgs(args: string[]): Options {
-  if (args.shift() !== 'report') throw Error('Usage: lazy monitoring report [--lines N] [--out FILE] [--issue] [--repo OWNER/NAME] [--dry-run]')
+  if (args.shift() !== 'report') throw Error('Usage: lazy monitoring report [--lines N] [--out FILE] [--issue] [--repo OWNER/NAME] [--dry-run] [--show-identifiers] [--i-understand-public]')
   const o: Options = { lines: 20, issue: false, repo: 'lazy-dinosaur/lazy-harness', dryRun: false }
   while (args.length) {
     const key = args.shift()!
     if (key === '--issue') o.issue = true
     else if (key === '--dry-run') o.dryRun = true
+    else if (key === '--show-identifiers') o.showIdentifiers = true
+    else if (key === '--i-understand-public') o.iUnderstandPublic = true
     else if (['--lines', '--out', '--repo'].includes(key)) {
       const value = args.shift()
       if (!value || value.startsWith('--')) throw Error('missing option value')
@@ -27,10 +31,11 @@ export function parseArgs(args: string[]): Options {
     } else throw Error('unknown report option')
   }
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(o.repo)) throw Error('repo must be OWNER/NAME')
+  if (o.issue && o.showIdentifiers && !o.iUnderstandPublic) throw Error('--show-identifiers with --issue requires --i-understand-public')
   return o
 }
 const json = (v: unknown) => '```json\n' + JSON.stringify(v, null, 2) + '\n```'
-export async function collectReport(root: string, lines = 20, options: { runner?: Runner; now?: number; home?: string; host?: string; os?: string; packageRoot?: string; settingsFile?: string; localRoot?: string } = {}) {
+export async function collectReport(root: string, lines = 20, options: { runner?: Runner; now?: number; home?: string; host?: string; os?: string; packageRoot?: string; settingsFile?: string; localRoot?: string; showIdentifiers?: boolean } = {}) {
   root = resolve(root)
   if (!Number.isSafeInteger(lines) || lines < 1 || lines > 1000) throw Error('lines must be 1..1000')
   const exec = options.runner ?? run, now = options.now ?? Date.now(), home = options.home ?? homedir()
@@ -42,13 +47,15 @@ export async function collectReport(root: string, lines = 20, options: { runner?
     configNote = 'present'
     try { raw = JSON.parse(configFile.text); config = projectConfig(raw) } catch { configNote = 'present, invalid JSON (omitted)' }
   }
+  const redact = options.showIdentifiers ? (v: any) => v : reportRedactor(root, raw?.catalog, options.host ?? hostname())
+  if (config) config = redact(config)
   const setting = typeof raw?.observeLog === 'string' ? raw.observeLog : undefined
   const state = observeDirectory(root, setting)
   await assertOutsideGit(join(state, 'status-latest.json'))
   const status = await readMetadata(join(state, 'status-latest.json'), 65536)
   let statusText = 'No saved snapshot. Run /monitoring status --save in Pi.'
   if (status) {
-    try { statusText = `Snapshot age: ${Math.max(0, Math.floor((now - status.mtimeMs) / 1000))} seconds (saved file mtime; not live status).\n\n` + json(projectStatus(JSON.parse(status.text))) }
+    try { statusText = `Snapshot age: ${Math.max(0, Math.floor((now - status.mtimeMs) / 1000))} seconds (saved file mtime; not live status).\n\n` + json(redact(projectStatus(JSON.parse(status.text)))) }
     catch { statusText = 'Invalid saved status JSON (omitted).' }
   }
   const candidates: unknown[] = [], notes: string[] = []
@@ -61,11 +68,11 @@ export async function collectReport(root: string, lines = 20, options: { runner?
       try { candidates.push(JSON.parse(line)) } catch { notes.push('Malformed observe row omitted.') }
     }
   }
-  const rows = candidates.slice(-lines).map(projectObserve).filter((r): r is NonNullable<typeof r> => r !== null)
+  const rows = candidates.slice(-lines).map(projectObserve).filter((r): r is NonNullable<typeof r> => r !== null).map(r => redact(r))
   const summary = summarize(rows), table = ['| Dimension | Value | Count |', '| --- | --- | ---: |']
   const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/[\r\n]/g, ' ')
   for (const key of ['outcome', 'mode', 'errorClass'] as const) for (const [value, count] of summary[key]) table.push(`| ${key} | ${cell(value)} | ${count} |`)
-  const host = options.host ?? hostname(), date = new Date(now).toISOString().slice(0, 10)
+  const host = options.showIdentifiers ? options.host ?? hostname() : await reportHostLabel(state, options.host ?? hostname()), date = new Date(now).toISOString().slice(0, 10)
   const head = command('git', ['rev-parse', 'HEAD'])
   const dirty = command('git', ['status', '--porcelain', '--untracked-files=normal'])
   let savedRoot: unknown
@@ -74,23 +81,24 @@ export async function collectReport(root: string, lines = 20, options: { runner?
   const packageHead = pkg ? command('git', ['rev-parse', 'HEAD'], pkg.root) : 'not found'
   const packageDirty = pkg ? command('git', ['status', '--porcelain', '--untracked-files=normal'], pkg.root) : 'unavailable'
   const submodule = pkg ? command('git', ['submodule', 'status', 'vendor/lazy-harness-monitoring'], pkg.root) || 'not found' : 'not found'
-  const report = [`# Monitoring report`, '', `Host: ${host}`, `Date (UTC): ${date}`, `OS/arch: ${options.os ?? platform() + '/' + arch()}`, `Host project HEAD: ${head}`, `Host project dirty: ${dirty === 'unavailable' ? 'unknown' : Boolean(dirty)}`, '', '## lazy-harness package', '', `Package root: ${pkg?.root ?? 'not found'}`, `Package HEAD: ${packageHead}`, `Package dirty: ${packageDirty === 'unavailable' ? 'unknown' : Boolean(packageDirty)}`, `Package version: ${pkg?.version ?? 'not found'}`, `Monitoring manifest version: ${pkg?.moduleVersion ?? 'not found'}`, '', '## Versions / pinned module', '', json({ bun: command('bun', ['--version']), node: command('node', ['--version']), pi: command('pi', ['--version']), submodule }), '', '## Host-local config (allowlist only)', '', configNote, ...(config ? [json(config)] : []), '', '## Saved status (allowlist only)', '', statusText, '', `## Recent observe rows (today/yesterday UTC, last ${lines} lines, v1 allowlist only)`, '', json(rows), ...new Set(notes), '', `## Summary (${rows.length} projected rows; sample only, not lifetime totals)`, '', ...table, '', `Total model calls: ${summary.calls}`, `Reported USD: ${summary.usd ?? 'unknown'} (${summary.usdMissing} rows without reported cost)`, `Latency p50 / p95 (nearest-rank ms): ${summary.p50 ?? 'unknown'} / ${summary.p95 ?? 'unknown'}`, '', 'Offline collection only. No model calls. No conversation or record bodies collected.', 'Review metadata before sharing; hostnames and catalog ids/paths may identify your project.', ''].join('\n')
+  const report = [`# Monitoring report`, '', `Host: ${host}`, `Date (UTC): ${date}`, `OS/arch: ${options.os ?? platform() + '/' + arch()}`, `Host project HEAD: ${head}`, `Host project dirty: ${dirty === 'unavailable' ? 'unknown' : Boolean(dirty)}`, '', '## lazy-harness package', '', `Package root: ${options.showIdentifiers ? pkg?.root ?? 'not found' : '<package-root>'}`, `Package git checkout: ${packageHead !== 'unavailable' && packageHead !== 'not found'}`, `Package HEAD: ${packageHead}`, `Package dirty: ${packageDirty === 'unavailable' ? 'unknown' : Boolean(packageDirty)}`, `Package version: ${pkg?.version ?? 'not found'}`, `Monitoring manifest version: ${pkg?.moduleVersion ?? 'not found'}`, '', '## Versions / pinned module', '', json({ bun: command('bun', ['--version']), node: command('node', ['--version']), pi: command('pi', ['--version']), submodule: options.showIdentifiers ? submodule : submodule.split(/\s+/).filter(Boolean)[0] ?? 'not found' }), '', '## Host-local config (allowlist only)', '', configNote, ...(config ? [json(config)] : []), '', '## Saved status (allowlist only)', '', statusText, '', `## Recent observe rows (today/yesterday UTC, last ${lines} lines, v1 allowlist only)`, '', json(rows), ...new Set(notes), '', `## Summary (${rows.length} projected rows; sample only, not lifetime totals)`, '', ...table, '', `Total model calls: ${summary.calls}`, `Reported USD: ${summary.usd ?? 'unknown'} (${summary.usdMissing} rows without reported cost)`, `Latency p50 / p95 (nearest-rank ms): ${summary.p50 ?? 'unknown'} / ${summary.p95 ?? 'unknown'}`, '', 'Offline collection only. No model calls. No conversation or record bodies collected.', options.showIdentifiers ? 'WARNING: Identifiers included; hostnames and catalog ids/paths may identify your project.' : 'Identifiers redacted by default; review metadata before sharing.', ''].join('\n')
   return { report: privacy(report, home), title: privacy(`monitoring report: ${host} ${date}`, home) }
 }
 export function issueCommand(repo: string, title: string, report: string, label: boolean) {
   return ['issue', 'create', '--repo', repo, '--title', title, '--body', report, ...(label ? ['--label', 'monitoring-report'] : [])]
 }
-export async function monitoringReport(args: string[], deps: { root?: string; runner?: Runner; print?: (s: string) => void; now?: number; home?: string; host?: string; os?: string; packageRoot?: string; settingsFile?: string; localRoot?: string } = {}) {
+export async function monitoringReport(args: string[], deps: { root?: string; runner?: Runner; print?: (s: string) => void; now?: number; home?: string; host?: string; os?: string; packageRoot?: string; settingsFile?: string; localRoot?: string; showIdentifiers?: boolean } = {}) {
   const o = parseArgs([...args]), root = deps.root ?? process.env.LAZY_HOST_ROOT ?? process.cwd(), exec = deps.runner ?? run, emit = deps.print ?? console.log
   const out = o.out ? resolve(process.env.LAZY_INVOCATION_CWD || process.cwd(), o.out) : undefined
   if (out) await assertOutsideGit(out)
-  const collected = await collectReport(root, o.lines, deps)
+  if (o.showIdentifiers) emit('WARNING: --show-identifiers includes host, catalog identifiers and local paths. Review before sharing.')
+  const collected = await collectReport(root, o.lines, { ...deps, showIdentifiers: o.showIdentifiers })
   const target = privacy(`GitHub target: ${o.repo}`, deps.home ?? homedir())
   // Print the exact report and target BEFORE even a read-only GitHub lookup.
   emit(collected.report)
   if (o.issue) emit(target)
-  if (out && !o.dryRun) { await writePrivate(out, collected.report); emit('Saved: ' + privacy(out, deps.home ?? homedir())) }
-  if (out && o.dryRun) emit('Would save: ' + privacy(out, deps.home ?? homedir()))
+  if (out && !o.dryRun) { await writePrivate(out, collected.report); emit('Saved: ' + (o.showIdentifiers ? privacy(out, deps.home ?? homedir()) : '<report-output>')) }
+  if (out && o.dryRun) emit('Would save: ' + (o.showIdentifiers ? privacy(out, deps.home ?? homedir()) : '<report-output>'))
   if (!o.issue) return
   if (o.dryRun) {
     emit('Dry run; no gh execution. Command argv (body is the exact report printed above):')

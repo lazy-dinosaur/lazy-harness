@@ -28,7 +28,7 @@ test('#54 report separates host and runtime package checkout and projects manife
     }
     const { report } = await collectReport(root, 20, { runner, home: dir, settingsFile: join(dir, 'absent') })
     expect(report).toContain('Host project HEAD: host-head'); expect(report).toContain('Host project dirty: true')
-    expect(report).toContain('Package root: ~/installed'); expect(report).toContain('Package HEAD: package-head'); expect(report).toContain('Package dirty: false')
+    expect(report).toContain('Package root: <package-root>'); expect(report).toContain('Package HEAD: package-head'); expect(report).toContain('Package dirty: false')
     expect(report).toContain('Package version: 0.1.0'); expect(report).toContain('Monitoring manifest version: 0.1.1')
     expect(report).not.toContain('NEVER INCLUDE'); expect(report).not.toContain('lazy-harness HEAD:')
     expect(seen).toContain(pkg + ':submodule status vendor/lazy-harness-monitoring')
@@ -124,7 +124,7 @@ test('synthetic collector uses today/yesterday, bounded tail, stale snapshot and
     await monitoringReport(['report', '--issue', '--dry-run', '--lines', '2'], { root, runner, print: s => printed.push(s), now: Date.parse('2026-11-14T12:00:00Z'), home: '/Users/synthetic', host: 'synthetic-mac', os: 'darwin/arm64' })
     const result = printed.join('\n')
     expect(commands).not.toContain('gh'); expect(result).toContain('GitHub target: lazy-dinosaur/lazy-harness')
-    expect(result).toContain('"issue","create"'); expect(result).toContain('Snapshot age:'); expect(result).toContain('~/state/file')
+    expect(result).toContain('"issue","create"'); expect(result).toContain('Snapshot age:'); expect(result).toContain('<observe-log>'); expect(result).not.toContain('~/state/file')
     expect(result).toContain('Summary (2 projected rows'); expect(result).not.toContain('NEVER INCLUDE'); expect(result).toContain('unavailable')
     const one = await collectReport(root, 1, { runner, now: Date.parse('2026-11-14T12:00:00Z') })
     expect(one.report).toContain('Summary (1 projected rows')
@@ -135,6 +135,31 @@ test('synthetic collector uses today/yesterday, bounded tail, stale snapshot and
 test('summary nearest-rank percentiles and reported cost unknowns', () => {
   const s = summarize([{ outcome: 'judged', decisionMode: 'skip', modelCalls: 1, reportedUsd: .1, latencyMs: 10 }, { outcome: 'skipped', modelCalls: 0, reportedUsd: null, latencyMs: 100 }])
   expect([s.calls, s.usd, s.usdMissing, s.p50, s.p95]).toEqual([1, .1, 1, 10, 100])
+})
+test('report is private by default, stable salted host, short hashes, explicit opt-in and public consent', async () => {
+  const dir = fixture(), root = join(dir, 'project'), base = join(dir, 'observe')
+  try {
+    mkdirSync(join(root, '.lazy-harness/ssot'), { recursive: true })
+    writeFileSync(join(root, '.lazy-harness/ssot/private-fixture.md'), 'offline bytes')
+    writeFileSync(join(root, '.lazy-harness/monitoring-attach.json'), JSON.stringify({ references: { stage: 'observe' }, observeLog: base, catalog: [{ id: 'ssot:private-fixture', path: '.lazy-harness/ssot/private-fixture.md' }] }))
+    const state = observeDirectory(root, base); mkdirSync(state, { recursive: true })
+    writeFileSync(join(state, 'status-latest.json'), JSON.stringify({ packageRoot: '/private/installed-package', reason: 'failure:ssot:private-fixture', configReason: 'private-fixture-machine', scope: { sessionIdHash: 'a'.repeat(64) }, catalog: { documents: [{ id: 'ssot:private-fixture', version: 'b'.repeat(64) }] }, log: { path: '/private/observe.jsonl' } }))
+    const deps = { runner: fake, host: 'private-fixture-machine', settingsFile: join(dir, 'absent'), localRoot: root }
+    const first = await collectReport(root, 20, deps), second = await collectReport(root, 20, deps)
+    expect(first.title).toBe(second.title)
+    expect(first.report).toContain('Host: host-'); expect(first.report).toContain('"id": "doc-1"')
+    expect(first.report).toContain('"bytes": 13'); expect(first.report).toContain('"layer": "ssot"')
+    expect(first.report).toContain('aaaaaaaa'); expect(first.report).not.toContain('a'.repeat(9))
+    for (const secret of ['private-fixture-machine', 'private-fixture.md', 'ssot:private-fixture', '/private/', '~/', dir, 'b'.repeat(64)]) expect(first.report + first.title).not.toContain(secret)
+    expect(statSync(join(state, 'report-salt')).mode & 0o777).toBe(0o600)
+    const printed: string[] = []
+    await monitoringReport(['report', '--show-identifiers'], { root, ...deps, print: s => printed.push(s) })
+    expect(printed[0]).toContain('WARNING'); expect(printed.join('\n')).toContain('private-fixture-machine'); expect(printed.join('\n')).toContain('ssot:private-fixture')
+    const before = printed.length
+    await expect(monitoringReport(['report', '--show-identifiers', '--issue'], { root, ...deps, print: s => printed.push(s) })).rejects.toThrow('--i-understand-public')
+    expect(printed.length).toBe(before)
+    expect(parseArgs(['report', '--show-identifiers', '--issue', '--i-understand-public']).showIdentifiers).toBe(true)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 test('strict CLI validation', () => {
   for (const a of [['report', '--lines', '-1'], ['report', '--lines', '0'], ['report', '--lines', '1001'], ['report', '--repo', 'bad'], ['report', '--out'], ['oops'], ['report', '--unknown']]) expect(() => parseArgs(a)).toThrow()

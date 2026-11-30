@@ -429,6 +429,62 @@ selection, not proof of actual reading, delivery or execution. No conversation/r
 prompts, arbitrary error messages or credentials are persisted. The core-decoded decision is
 authoritative; raw late answers cannot increment run/skip/defer counts.
 
+## Report privacy defaults (2026-11-30, approved both now)
+
+This section supersedes the identifier-sharing defaults in the historical collector section below.
+`lazy monitoring report` is private-by-default. Host is `host-<12 hex>` from SHA-256 of a private
+random salt and hostname. The per-observe-directory `report-salt` is created exclusively, mode 0600,
+never printed, and reused for stable correlation. Unsafe/symlink/hardlinked salts refuse collection.
+Only metadata is read: catalog stat sizes, never bodies. Config/status/observe documents share
+`doc-1..N` labels, byte sizes (null if unavailable), and layer `ssot`/`decisions` (unknown for old
+snapshots without path/layer metadata). Paths and document versions are omitted; saved session
+hashes retain only eight hex characters. Package root is `<package-root>` with git-checkout boolean;
+observe/output paths use generic labels, not home-relative paths. Host-free title uses the salted label.
+
+`--show-identifiers` restores identifier metadata and warns before output; it does not disable
+credential-pattern refusal or home masking. Combining it with `--issue` refuses before collection,
+printing or GitHub execution unless `--i-understand-public` is also supplied. No issue operations
+are part of this work unit. Dry-run never writes a report or submits; private-default collection
+may initialize its private salt (an explicit exception to the historical writes-nothing statement).
+
+## Pi 1.7 compatibility and source-gap recovery (2026-11-30)
+
+Root cause is host wiring, not a new Pi event: awaiting each synchronous notification callback
+in `installMonitoringPhase1` split observer capture from `attachPiFrames` delivery across a
+microtask boundary. Concurrent streaming/UI dispatch could overwrite `observer.frames.at(-1)`,
+then fail delivery as `missing_source_frame` or admit a later cursor and stop the material window
+as `source_gap`. Forward each scoped notification transaction synchronously; callbacks remain
+read-only and return undefined. SDK 1.5 and 1.7 use the same relevant event names/shapes.
+
+A missing capture, unavailable/overflowed source payload/snapshot, or cursor discontinuity now
+retires the pipeline like a fence: generation increments, attestor/context is revoked, late results
+are discarded, and the session classifier budget is retained. No frames are fabricated and no
+missing material is replayed. Non-input frames cannot rebuild after a gap. The next real valid
+input starts public window/coordinator ports at its actual cursor minus one. Status remains
+attached, rebuilding until recovery/drain, then reports `source_gap_recovered`; counters
+`sourceGaps` and `sourceGapRecoveries` distinguish incidents/recovery. One skipped observe row
+per incident has `errorClass: source_gap:<cause>` tied to the last real frame, not an invented ID.
+This incident row is a documented exception to the one-final-outcome-per-input rule (it may follow a frame's final outcome).
+Host forwarding never awaits handlers; any thenable a handler returns gets a rejection sink so it cannot become an unhandled rejection.
+Status `catalog.documents[].layer` is read from the admitted path segment (`ssot`, `decisions`, `spec`, ...), `unknown` otherwise.
+Catalog/scope replacement and shutdown retain their existing terminal semantics.
+
+### Privacy and Pi 1.7 Implementation map
+
+- `.lazy-harness/scripts/monitoring-report.ts`: `parseArgs`, `collectReport`, `monitoringReport`, consent/title/default wiring.
+- `.lazy-harness/scripts/monitoring-report-redact.ts`: `reportRedactor`, metadata-only document aliases and path/hash projection.
+- `.lazy-harness/scripts/monitoring-private-state.ts`: `reportHostLabel`, exclusive private salt and stable label.
+- `.lazy-harness/scripts/monitoring-report-data.ts`: nested projection including recovery counters and document byte/layer metadata.
+- `packages/lazy-harness-pi/extensions/lazy-harness/monitoring/index.ts`: `installMonitoringPhase1`, atomic forwarding; `composeObserve`, gap fencing and next-input recovery.
+- `packages/lazy-harness-pi/extensions/lazy-harness/monitoring/observation.ts`: `createObservation`, one incident row and stale-generation guards.
+- Protected by `packages/lazy-harness-pi/tests/monitoring-report.test.ts` and `monitoring-attach-phase1.test.ts`.
+- TDD: `.lazy-harness/tests/monitoring-attach-phase1.md`; evidence: `.lazy-harness/evidence/monitoring-core/pi17-gap-privacy.md`.
+
+Discovery capture / Rule placement: this existing SDD is primary, TDD has the layer matrix,
+planning one line and graph rows record exact source/test ownership. No architecture-map, global
+policy, dependency, lockfile, module source or submodule pin change. Zero real model calls;
+direct bounded record inspection replaces Reader dispatch under the explicit prohibition.
+
 ## Offline report collector (2026-11-14, user-approved A1)
 
 `/monitoring status --save` notifies the same metadata JSON as plain status and explicitly saves

@@ -9,7 +9,7 @@ const pick = (v: unknown, strings: string[], numbers: string[] = []) => {
   for (const k of numbers) if (num(o[k]) !== null) result[k] = o[k]
   return result
 }
-const documents = (v: unknown, second = 'version') => Array.isArray(v) ? v.slice(0, 16).map(d => pick(d, ['id', second])) : []
+const documents = (v: unknown, second = 'version') => Array.isArray(v) ? v.slice(0, 16).map(d => ({ ...pick(d, ['id', second]), ...pick(d, ['layer'], ['bytes']) })) : []
 const budgetKeys = ['maxCalls', 'maxConcurrent', 'maxQueued', 'timeoutMs', 'maxInputBytes', 'maxOutputBytes', 'maxOutputTokens', 'maxReservedTokens', 'maxReservedUsd']
 export function projectConfig(value: unknown) {
   const v = obj(value)
@@ -32,7 +32,7 @@ export function projectStatus(value: unknown): Obj {
   result.catalog = { documents: documents(obj(v.catalog).documents), ...pick(v.catalog, [], ['totalBytes']) }
   result.watchEvents = Array.isArray(v.watchEvents) ? v.watchEvents.filter((s: unknown) => s === 'input') : []
   result.budget = { used: pick(obj(v.budget).used, ['lastFailure'], ['calls', 'tokens', 'usd', 'active', 'errors', 'reportedTokens', 'reportedUsd']), remaining: pick(obj(v.budget).remaining, [], ['calls', 'usd', 'tokens']) }
-  result.counters = pick(v.counters, [], ['framesSeen', 'judgements', 'runs', 'skips', 'defers', 'compactions', 'errors'])
+  result.counters = pick(v.counters, [], ['framesSeen', 'judgements', 'runs', 'skips', 'defers', 'compactions', 'errors', 'sourceGaps', 'sourceGapRecoveries'])
   result.lastOutcomes = Array.isArray(v.lastOutcomes) ? v.lastOutcomes.slice(-5).map((r: unknown) => { const o = obj(r); return { ...pick(o, ['frameId', 'eventId', 'outcome', 'decisionMode', 'errorClass']), selectedDocuments: documents(o.selectedDocuments) } }) : []
   result.log = pick(v.log, ['path'], ['written', 'dropped', 'errors'])
   return result
