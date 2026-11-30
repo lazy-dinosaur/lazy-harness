@@ -200,6 +200,10 @@ late-compaction-result, follow-up/steer, event-budget, shutdown and session-repl
 `monitoring-report.test.ts` protects default aliases/layers/byte sizes, no filesystem paths/host/doc
 identifiers/full session hashes, stable salted title, salt mode 0600, opt-in warning, and pre-output
 public-consent refusal. GitHub issue runners are fake/dry-run only. No real model calls.
+Parent code-review follow-ups (approved A): `forwardSynchronously` never awaits yet sinks a returned thenable's rejection
+(sync throws still propagate, order preserved); status `catalog.documents[].layer` uses `catalogLayer` from the admitted
+path (`spec`/`planning` no longer shown as `decisions`); the forced source-gap row is a documented exception to one final
+outcome per input (SDD + code comment).
 
 | Layer | Decision | Reason |
 | --- | --- | --- |

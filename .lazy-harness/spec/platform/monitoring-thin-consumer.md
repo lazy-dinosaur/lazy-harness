@@ -464,6 +464,9 @@ input starts public window/coordinator ports at its actual cursor minus one. Sta
 attached, rebuilding until recovery/drain, then reports `source_gap_recovered`; counters
 `sourceGaps` and `sourceGapRecoveries` distinguish incidents/recovery. One skipped observe row
 per incident has `errorClass: source_gap:<cause>` tied to the last real frame, not an invented ID.
+This incident row is a documented exception to the one-final-outcome-per-input rule (it may follow a frame's final outcome).
+Host forwarding never awaits handlers; any thenable a handler returns gets a rejection sink so it cannot become an unhandled rejection.
+Status `catalog.documents[].layer` is read from the admitted path segment (`ssot`, `decisions`, `spec`, ...), `unknown` otherwise.
 Catalog/scope replacement and shutdown retain their existing terminal semantics.
 
 ### Privacy and Pi 1.7 Implementation map

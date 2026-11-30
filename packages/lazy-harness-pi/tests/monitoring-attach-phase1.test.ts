@@ -2,7 +2,7 @@ import { afterAll, describe, test, expect } from 'bun:test'
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, symlinkSync, statSync, readdirSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { attachMonitoringPhase1, installMonitoringPhase1, HOST_PORT_MAJORS, MONITORING_ROOT, UNAVAILABLE_PORTS, OBSERVER_LIMITS } from '../extensions/lazy-harness/monitoring/index.ts'
+import { attachMonitoringPhase1, installMonitoringPhase1, HOST_PORT_MAJORS, MONITORING_ROOT, UNAVAILABLE_PORTS, OBSERVER_LIMITS, catalogLayer, forwardSynchronously } from '../extensions/lazy-harness/monitoring/index.ts'
 import { parseMonitoringAttachConfig } from '../extensions/lazy-harness/monitoring/config.ts'
 import { installOptionalMonitoring } from '../extensions/lazy-harness/monitoring/load.ts'
 import { createHostReadRecords } from '../extensions/lazy-harness/monitoring/read-records.ts'
@@ -95,6 +95,18 @@ describe('phase 1 offline attachment', () => {
     if (owner.stage !== 'off') throw Error('expected off')
     expect(owner.reason).toBe('no_catalog_documents'); expect(pi.map.size).toBe(0); expect(calls).toHaveLength(0)
     await owner.close(); await owner.idle()
+  })
+  test('review follow-ups: forwarding is synchronous and sinks async rejections; status layer comes from the admitted path', async () => {
+    expect(['.lazy-harness/ssot/a.md', '.lazy-harness/decisions/b.md', '.lazy-harness/spec/platform/c.md', '.lazy-harness/planning/d.md', 'docs/e.md'].map(catalogLayer)).toEqual(['ssot', 'decisions', 'spec', 'planning', 'unknown'])
+    const rejections: unknown[] = [], onRejection = (e: unknown) => rejections.push(e), order: string[] = []
+    process.on('unhandledRejection', onRejection)
+    try {
+      forwardSynchronously([async () => { order.push('a'); throw Error('async handler failed') }, () => { order.push('b') }], {}, {})
+      expect(order).toEqual(['a', 'b'])
+      await new Promise(r => setTimeout(r, 20))
+      expect(rejections).toHaveLength(0)
+      expect(() => forwardSynchronously([() => { throw Error('sync') }], {}, {})).toThrow('sync')
+    } finally { process.off('unhandledRejection', onRejection) }
   })
   test('pinned manifest validates and off installs nothing; no classifier or fetch', async () => {
     const pi = hooks(), calls: any[] = [], prior = globalThis.fetch

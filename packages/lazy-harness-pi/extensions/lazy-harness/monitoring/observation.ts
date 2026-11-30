@@ -59,6 +59,8 @@ export function createObservation(root: string, config: MonitoringAttachConfig) 
         emit(s, s.failed ? 'failed' : s.mode ? 'judged' : 'refused', s.failed ? 'classifier_uncertain' + (s.failure ? ':' + s.failure : '') : s.mode ? null : 'no_admitted_decision')
       } else if (row.type === 'selection') emit(s, String(row.status).includes('failed') || String(row.status).includes('rejected') ? 'failed' : 'skipped', 'selection_' + String(row.status) + (row.status === 'material_unavailable' ? ((w => w ? ':' + w.reason : '')(windowNotes.findLast(n => n.frameId === s.frame.id) ?? windowNotes.at(-1))) : ''))
     },
+    /** Deliberate exception to 'one final outcome per input': a source gap is an incident row tied to the last real frame and is
+     * written even if that frame already has a final outcome (force), at most once per incident (gapPending in the host). */
     sourceGap(frameId: string | undefined, cause: string) {
       const s = frameId ? frames.get(frameId) : undefined
       if (s) emit({ ...s, final: false, mode: null, selected: [] }, 'skipped', 'source_gap:' + cause, null, true)
