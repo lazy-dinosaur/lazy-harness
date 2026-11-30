@@ -11,9 +11,9 @@ export function createObservation(root: string, config: MonitoringAttachConfig) 
   const recent: Array<Pick<ObserveOutcome, 'frameId' | 'eventId' | 'outcome' | 'decisionMode' | 'selectedDocuments' | 'errorClass'>> = []
   let remaining = () => ({ calls: 0, usd: 0, tokens: 0 })
   const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
-  function emit(s: Summary, outcome: ObserveOutcome['outcome'], errorClass: string | null, compaction: ObserveOutcome['compaction'] = null) {
+  function emit(s: Summary, outcome: ObserveOutcome['outcome'], errorClass: string | null, compaction: ObserveOutcome['compaction'] = null, force = false) {
     const stored = frames.get(s.frame.id)
-    if (outcome !== 'compaction') { if (stored?.final) return; if (stored) stored.final = true }
+    if (outcome !== 'compaction') { if (stored?.final && !force) return; if (stored) stored.final = true }
     const row: ObserveOutcome = { schema: 'lazy-harness-observe/v1', time: new Date().toISOString(), sessionIdHash: observationHash(s.frame.sessionId), bindingGeneration: s.frame.binding, frameId: s.frame.id, eventId: s.frame.id, trigger: s.frame.sourceEvent, outcome, decisionMode: s.mode, confidence: s.confidence, selectedDocuments: config.catalog.filter(d => s.selected.includes(d.id)).map(d => ({ id: d.id, version: versions.get(d.id)! })), candidateCount: config.catalog.length, compaction, modelCalls: s.calls, reportedUsd: s.usd, reportedTokens: s.tokens, latencyMs: Math.max(0, performance.now() - s.at), budgetRemaining: remaining(), errorClass }
     if (outcome === 'judged') { counters.judgements++; if (s.mode === 'run') counters.runs++; if (s.mode === 'skip') counters.skips++; if (s.mode === 'defer') counters.defers++ }
     if (outcome === 'failed') counters.errors++
@@ -58,6 +58,10 @@ export function createObservation(root: string, config: MonitoringAttachConfig) 
         s.mode = ['run', 'skip', 'defer'].includes(outcome?.mode) ? outcome.mode : null
         emit(s, s.failed ? 'failed' : s.mode ? 'judged' : 'refused', s.failed ? 'classifier_uncertain' + (s.failure ? ':' + s.failure : '') : s.mode ? null : 'no_admitted_decision')
       } else if (row.type === 'selection') emit(s, String(row.status).includes('failed') || String(row.status).includes('rejected') ? 'failed' : 'skipped', 'selection_' + String(row.status) + (row.status === 'material_unavailable' ? ((w => w ? ':' + w.reason : '')(windowNotes.findLast(n => n.frameId === s.frame.id) ?? windowNotes.at(-1))) : ''))
+    },
+    sourceGap(frameId: string | undefined, cause: string) {
+      const s = frameId ? frames.get(frameId) : undefined
+      if (s) emit({ ...s, final: false, mode: null, selected: [] }, 'skipped', 'source_gap:' + cause, null, true)
     },
     discard(frameId: string) { const s = frames.get(frameId); if (s) emit({ ...s, mode: null, selected: [] }, 'skipped', 'stale_scope') },
     /** Inputs that never reached a final outcome (for example queued follow-up/steer inputs whose job was not admitted)

@@ -190,6 +190,29 @@ Acceptance commands: `bun run test:monitoring-attach`, `bun run test:pi-capture`
 `lazy record-lint`, explicit `lazy check --files ...`, final standard validation, and privacy/diff
 scan. No network classifier, live activation, merge, module-source or lockfile mutation is authorized.
 
+## Pi 1.7 source gap and report privacy (2026-11-30, approved both now)
+
+`monitoring-attach-phase1.test.ts` reproduces concurrent Pi-shaped message_update/ui_prompt hooks
+through installed production forwarding: before the fix attached=false; after it all 242 real
+frames arrive. Separate dropped-capture and dropped-delivery cases require one incident row,
+continued attachment, input-only rebuild, recovery counters and retained classifier usage. Existing
+late-compaction-result, follow-up/steer, event-budget, shutdown and session-replacement tests remain.
+`monitoring-report.test.ts` protects default aliases/layers/byte sizes, no filesystem paths/host/doc
+identifiers/full session hashes, stable salted title, salt mode 0600, opt-in warning, and pre-output
+public-consent refusal. GitHub issue runners are fake/dry-run only. No real model calls.
+
+| Layer | Decision | Reason |
+| --- | --- | --- |
+| SDD | updated | monitoring-thin-consumer owns private report defaults, Pi compatibility and recovery contracts. |
+| BDD | no independent delta | No parent task flow/delivery change; diagnostics and advisory recovery stay component contracts. |
+| SSOT | no independent delta | Existing observe-state owner/config/budget boundaries; salt is component-private metadata. |
+| DDD | no independent delta | Existing frame, fence, skipped outcome and lifetime budget vocabulary reused. |
+
+Implementation map: `packages/lazy-harness-pi/tests/monitoring-attach-phase1.test.ts` protects
+`monitoring/index.ts` and `monitoring/observation.ts`; `monitoring-report.test.ts` protects
+`.lazy-harness/scripts/monitoring-report*.ts` and `monitoring-private-state.ts`. SDK matrix and
+synthetic event trace are in `.lazy-harness/evidence/monitoring-core/pi17-gap-privacy.md`.
+
 ## Offline report collector and status snapshot (2026-11-14 A1)
 
 `packages/lazy-harness-pi/tests/monitoring-report.test.ts` protects nested v1/schema allowlisting,

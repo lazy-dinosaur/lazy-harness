@@ -37,6 +37,56 @@ function fakeClassifier(calls: any[]) {
 const task: any = { processorId: 'context.references', question: references.referencesQuestion, view: { eventRef: 'event:e1', event: { id: 'e1', kind: 'user.input', sequence: 1, scopeId: 'scope', contextVersion: '1' }, context: { scopeId: 'scope', version: '1', goal: 'Read project facts', references: [{ id: 'doc:one', kind: 'knowledge', version: '1', content: 'Synthetic fact' }] } } }
 
 describe('phase 1 offline attachment', () => {
+  test('concurrent Pi streaming and UI notifications preserve capture order', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lh-pi17-concurrent-')), calls: any[] = []
+    const fake = fakeClassifier(calls), notices: string[] = []
+    const registry = { ...fake.runtime, getModelOfType: () => fake.model }
+    const pi = hooks({ modelRegistry: registry })
+    const prior = globalThis.fetch
+    globalThis.fetch = (() => { throw Error('network prohibited') }) as any
+    try {
+      const config = admitted(dir)
+      writeFileSync(join(dir, '.lazy-harness/monitoring-attach.json'), JSON.stringify(config))
+      installMonitoringPhase1(pi as any, dir)
+      await Promise.all(pi.emit('session_start'))
+      // SDK stream notifications are not globally serialized with UI/tool notifications.
+      const pending: unknown[] = []
+      for (let i = 0; i < 80; i++) {
+        pending.push(...pi.emit('message_update', { message: { role: 'assistant', content: [{ type: 'text', text: 'offline' }] }, assistantMessageEvent: { type: 'text_delta', delta: 'x' } }))
+        pending.push(...pi.emit('ui_prompt_start', { messageType: 'question' }), ...pi.emit('ui_prompt_end', { outcome: 'submitted' }))
+      }
+      await Promise.all(pending)
+      await Promise.all(pi.emit('input', { text: 'offline next turn', source: 'interactive' }))
+      await pi.commands.get('monitoring').handler('status', { ui: { notify: (s: string) => notices.push(s) } })
+      const status = JSON.parse(notices.at(-1)!)
+      expect(status.attached).toBe(true)
+      expect(status.reason).not.toBe('missing_source_frame')
+      expect(status.counters.framesSeen).toBe(242)
+      await Promise.all(pi.emit('session_shutdown'))
+    } finally { globalThis.fetch = prior; rmSync(dir, { recursive: true, force: true }) }
+  })
+  test('missing capture and lost delivery fence once, discard late results, recover only at input', async () => {
+    for (const drop of ['capture', 'delivery']) {
+      const pi = hooks(), calls: any[] = []
+      const owner = attachMonitoringPhase1(pi, { root: fixtureRoot, config: admitted(), classifier: fakeClassifier(calls) })
+      if (owner.stage !== 'observe') throw Error('observe required')
+      pi.emit('session_start'); pi.emit('input', { text: 'first', source: 'interactive' }); await owner.idle()
+      const used = owner.status().budget.used.calls
+      const list = pi.map.get('message_update')!, handler = list.splice(drop === 'capture' ? 0 : 1, 1)[0]!
+      pi.emit('message_update', { assistantMessageEvent: { type: 'text_delta', delta: 'offline' } })
+      list.splice(drop === 'capture' ? 0 : 1, 0, handler)
+      pi.emit('message_update', { assistantMessageEvent: { type: 'text_delta', delta: 'offline' } })
+      expect(owner.status()).toMatchObject({ attached: true, rebuilding: true, reason: 'source_gap', counters: { sourceGaps: 1, sourceGapRecoveries: 0 } })
+      pi.emit('tool_execution_end', { toolCallId: 'offline-tool', toolName: 'read', result: { content: [] } })
+      expect(owner.status().rebuilding).toBe(true)
+      expect(owner.status().lastOutcomes.filter(r => r.errorClass?.startsWith('source_gap:'))).toHaveLength(1)
+      pi.emit('input', { text: 'next', source: 'interactive' }); await owner.idle()
+      expect(owner.status()).toMatchObject({ attached: true, ready: true, reason: 'source_gap_recovered', counters: { sourceGaps: 1, sourceGapRecoveries: 1 } })
+      expect(owner.status().budget.used.calls).toBeGreaterThanOrEqual(used)
+      expect(calls.length).toBeGreaterThanOrEqual(2)
+      await owner.close()
+    }
+  })
   test('#54 direct composition refuses a funded empty catalog before any classifier call or hooks', async () => {
     const pi = hooks(), calls: any[] = []
     const config = parseMonitoringAttachConfig({ references: { stage: 'observe' }, catalog: [], budget: { maxCalls: 100, maxReservedTokens: 1000000, maxReservedUsd: 1 } })

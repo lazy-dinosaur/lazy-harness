@@ -36,6 +36,25 @@ export async function writePrivate(path: string, text: string, privateDirectory 
     await rename(tmp, path)
   } finally { await unlink(tmp).catch(() => {}) }
 }
+export async function reportHostLabel(state: string, host: string) {
+  const path = join(state, 'report-salt')
+  await assertOutsideGit(path)
+  await mkdir(state, { recursive: true, mode: 0o700 })
+  try {
+    const file = await open(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600)
+    try { await file.writeFile(randomBytes(32).toString('hex')); await file.chmod(0o600) } finally { await file.close() }
+  } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e }
+  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+  let salt: string
+  try {
+    const st = await file.stat()
+    if (!st.isFile() || st.nlink !== 1 || st.size !== 64) throw Error('unsafe report salt')
+    await file.chmod(0o600)
+    salt = (await file.readFile()).toString('utf8')
+    if (!/^[a-f0-9]{64}$/.test(salt)) throw Error('invalid report salt')
+  } finally { await file.close() }
+  return 'host-' + createHash('sha256').update(salt + '\0' + host).digest('hex').slice(0, 12)
+}
 export async function readMetadata(path: string, maxBytes = 2 * 1024 * 1024): Promise<{ text: string; mtimeMs: number } | null> {
   for (let p = resolve(path); ; p = dirname(p)) {
     const st = await lstat(p).catch((e: NodeJS.ErrnoException) => { if (e.code !== 'ENOENT') throw e; return undefined })
