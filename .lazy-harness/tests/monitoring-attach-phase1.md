@@ -1,5 +1,21 @@
 # TDD — Monitoring phase-1 attachment
 
+## Post-merge review of #60: stale vs installed package (2026-12-01, approved A)
+
+Parent re-review after merge (report tail, tests, records, direct 3-session probe) found that `stale` compared each
+session with the newest head evidence, so an un-reloaded old-code window writing the latest row flagged current
+sessions as stale. `monitoring-report.test.ts` now protects: stale is judged against the installed package HEAD the
+report resolved, falling back to newest evidence only when that HEAD is unavailable. Offline only, no model calls.
+
+| Layer | Decision | Reason |
+| --- | --- | --- |
+| SDD | updated | monitoring-thin-consumer multi-session `stale` definition. |
+| BDD | no independent delta | Report layout and user flow unchanged. |
+| SSOT | no independent delta | No config/ownership change. |
+| DDD | no independent delta | Existing session/package vocabulary. |
+
+Implementation map: `.lazy-harness/scripts/monitoring-report.ts` (`collectReport` resolves package HEAD before
+`sessionReport`), `.lazy-harness/scripts/monitoring-report-sessions.ts` (`sessionReport` `installedHead` reference).
 ## Rule digest
 
 - Status: active

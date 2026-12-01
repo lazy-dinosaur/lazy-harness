@@ -71,8 +71,10 @@ retention never unlinks a newly published session path from a stale scan.
 The report reads at most 16 current snapshots, shows at most 8 most recent (plus legacy), and includes
 all snapshot-only sessions in the Sessions table. Selected rows remain a today/yesterday bounded tail.
 Snapshot age is savedAt age, not a live-health claim. First/last timestamps are row times only.
-Package `stale` means different from the newest timestamped head evidence among the selected rows
-and snapshots; it is not a Git ancestry comparison or a claim that another session is currently open.
+Package `stale` means different from the installed package HEAD the report resolved (the code a `/reload`
+would load; review follow-up 2026-12-01, because an old-code window writing the newest row previously made
+current sessions look stale). Only when that HEAD is unavailable does it fall back to the newest timestamped
+head evidence among selected rows and snapshots. It is not a Git ancestry comparison or a liveness claim.
 
 Reports group by full hash **before redaction**, then replace it everywhere with sample-local `s-1..N`
 labels (including row lists and nested status scopes). Labels are not derived from hashes and are not

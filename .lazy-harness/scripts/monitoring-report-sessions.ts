@@ -10,7 +10,7 @@ const cell = (value: unknown) => String(value ?? 'unknown').replace(/\|/g, '\\|'
 const age = (savedAt: string, now: number) => `${Math.max(0, Math.floor((now - time(savedAt)) / 1000))}s`
 
 /** Group before redaction, then substitute non-reversible sample-local labels everywhere. */
-export function sessionReport(rows: Row[], snapshots: SavedSnapshot[], now: number, redact: (value: any) => any, showIdentifiers = false) {
+export function sessionReport(rows: Row[], snapshots: SavedSnapshot[], now: number, redact: (value: any) => any, showIdentifiers = false, installedHead?: string) {
   const ids = new Map<string, string>()
   const label = (hash: unknown) => {
     const id = identity(hash)
@@ -38,6 +38,7 @@ export function sessionReport(rows: Row[], snapshots: SavedSnapshot[], now: numb
     ...rows.filter(r => r.packageHead).map(r => ({ head: r.packageHead, at: time(r.time) })),
     ...snapshots.filter(s => s.snapshot.packageHead).map(s => ({ head: s.snapshot.packageHead, at: time(s.snapshot.savedAt) })),
   ].sort((a, b) => b.at - a.at)[0]?.head
+  const reference = /^[a-f0-9]{12}$/.test(installedHead ?? '') ? installedHead : newestHead
   const members = [...ids.keys(), ...(rows.some(r => identity(r.sessionIdHash) === unknown) || snapshots.some(s => s.legacy) ? [unknown] : [])]
   const table = [
     '| Session | Package head | First row | Last row | Rows | Judged run/skip/defer | Skipped | Failed | Source-gap rows | Model calls | Reported USD | Snapshot age | Attached/ready/rebuilding | Reason | Frames seen | Window / lastReason | Source gaps/recoveries | Budget used / remaining |',
@@ -55,7 +56,7 @@ export function sessionReport(rows: Row[], snapshots: SavedSnapshot[], now: numb
     const budget = status ? JSON.stringify({ used: status.budget.used, remaining: status.budget.remaining }) : 'no snapshot'
     table.push('| ' + [
       label(id) + (showIdentifiers && id !== unknown ? ` (${id.slice(0, 8)})` : ''),
-      (provenance ?? 'unknown') + (provenance && newestHead && provenance !== newestHead ? ' stale' : ''),
+      (provenance ?? 'unknown') + (provenance && reference && provenance !== reference ? ' stale' : ''),
       displayTime(times[0]), displayTime(times.at(-1)), sample.length, modes, count('skipped'), count('failed'), sample.filter(r => r.errorClass?.startsWith('source_gap:')).length, s.calls,
       s.usd === null ? 'unknown' : `${s.usd} (${s.usdMissing} unknown)`,
       saved ? age(saved.snapshot.savedAt, now) : 'no snapshot', status ? [status.attached, status.ready, status.rebuilding].map(v => v ?? 'unknown').join('/') : 'unknown', status?.reason, status?.counters.framesSeen,

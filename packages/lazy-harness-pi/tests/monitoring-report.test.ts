@@ -245,6 +245,16 @@ test('automatic saver: fake-clock 60s throttle, explicit bypass, rollback, no bl
   const captureFail = createStatusSaver('/synthetic', undefined, () => { throw Error('capture failure') }, { provenance: () => ({}) })
   expect(() => captureFail.boundary(hash, true)).not.toThrow(); await captureFail.idle()
 })
+test('stale is judged against the installed package HEAD, not the newest row (old window writing last)', async () => {
+  const { sessionReport } = await import('../../../.lazy-harness/scripts/monitoring-report-sessions.ts')
+  const NEW = 'fa0411433cd1', OLD = 'f005da662d9a', now = Date.now(), at = (s: number) => new Date(now - s * 1000).toISOString()
+  const rows = [{ ...row, time: at(30), sessionIdHash: '1'.repeat(64), packageHead: NEW }, { ...row, time: at(5), sessionIdHash: '2'.repeat(64), packageHead: OLD }]
+  const line = (t: string, s: string) => t.split('\n').find(l => l.startsWith('| ' + s + ' '))!
+  const installed = sessionReport(rows, [], now, (v: any) => v, false, NEW).table
+  expect(line(installed, 's-1')).toContain(`| ${NEW} |`); expect(line(installed, 's-2')).toContain(`| ${OLD} stale |`)
+  const fallback = sessionReport(rows, [], now, (v: any) => v, false, undefined).table
+  expect(line(fallback, 's-1')).toContain(`| ${NEW} stale |`)
+})
 test('three-session report: stale head, source gap, missing snapshot, labels and opt-in hash truncation', async () => {
   const dir = fixture(), root = join(dir, 'host'), base = join(dir, 'observe'), now = Date.now(), hashes = ['1'.repeat(64), '2'.repeat(64), '3'.repeat(64)]
   try {
