@@ -21,6 +21,38 @@
   - `.lazy-harness/spec/platform/monitoring-thin-consumer.md`
   - `.lazy-harness/tests/test-strategy.xml`
 
+## Per-session status and report regression (2026-11-30, approved option A)
+
+Confidence: offline synthetic fixtures/fake classifier, zero real model calls.
+`monitoring-report.test.ts` protects per-session hash16 filenames, 0600/0700 modes, projection,
+14-day retention, max 16, unrelated/legacy preservation, symlink/hardlink refusal, concurrent saves
+and four independent Bun processes publishing distinct files. A deterministic stale-scan test
+replaces a scanned inode before `retireSessionSnapshot`: the refreshed snapshot must survive with
+one link and private permissions; an unchanged victim is removed. Fake-clock saver tests cover immediate
+first publication, 59999/60000 ms throttle edge, reservation before I/O, explicit bypass, clock
+rollback, shutdown bypass, asynchronous write failure and synchronous capture failure without throw.
+The three-session collector fixture includes an old package head, source gap, and absent snapshot;
+it checks exact per-session counts, budget/status columns, sample labels, no default hash prefixes,
+and opt-in eight-character session hashes only. Old rows show unknown HEAD; snapshot-only sessions
+are included. Legacy remains session-unknown. Existing doc aliases/salted host/output safety tests stay.
+
+`monitoring-attach-phase1.test.ts` exercises real input/shutdown hook wiring with zero-budget fake
+classifier: first input publishes, next input is throttled, shutdown publishes detached final state,
+and no singleton is created. Tests isolate XDG state; no real host snapshots are used as evidence.
+Existing observe-log allowlist now permits optional packageHead without changing v1 schema.
+
+| Layer | Decision | Reason |
+| --- | --- | --- |
+| SDD | updated | monitoring-thin-consumer owns session snapshot/aggregation and multi-session owner/budget semantics. |
+| BDD | no independent delta | Diagnostic report and status persistence are component contracts; no parent task or delivery flow changes. |
+| SSOT | no independent delta | Existing state/config ownership, per-session budgets and shared daily cap are preserved; snapshots are component-private metadata. |
+| DDD | no independent delta | Existing sessions, outcomes, source gaps and lifetime budget vocabulary reused. |
+
+Implementation map: report tests protect `.lazy-harness/scripts/monitoring-session-state.ts`,
+`monitoring-report-sessions.ts`, `monitoring-report.ts` and `monitoring/status-save.ts`; attachment
+tests protect `monitoring/index.ts`, `provenance.ts`, `observation.ts` and `observe-log.ts`.
+Primary SDD: `.lazy-harness/spec/platform/monitoring-thin-consumer.md#multi-session-diagnostics-2026-11-30-approved-option-a`.
+
 ## Host catalog and report regression — issue #54 (2026-11-28)
 
 Reference: https://github.com/lazy-dinosaur/lazy-harness/issues/54.

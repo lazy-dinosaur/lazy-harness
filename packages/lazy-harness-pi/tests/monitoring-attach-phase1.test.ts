@@ -1,4 +1,4 @@
-import { afterAll, describe, test, expect } from 'bun:test'
+import { afterAll, beforeAll, describe, test, expect } from 'bun:test'
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, symlinkSync, statSync, readdirSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -15,7 +15,9 @@ import { runReadRecordPortConformance } from '../../../vendor/lazy-harness-monit
 
 const fakeModel: any = { provider: 'openrouter', id: 'typesafe/jev-1.14', api: 'typesafe-system-one', type: 'classifier', baseUrl: 'https://openrouter.ai/api/v1', contextWindow: 131072, cost: { input: 0.1, output: 0, cacheRead: 0, cacheWrite: 0 } }
 const fixtureRoot = mkdtempSync(join(tmpdir(), 'lh-observe-fixture-'))
-afterAll(() => rmSync(fixtureRoot, { recursive: true, force: true }))
+const previousStateHome = process.env.XDG_STATE_HOME
+beforeAll(() => { process.env.XDG_STATE_HOME = join(fixtureRoot, 'private-state') })
+afterAll(() => { if (previousStateHome === undefined) delete process.env.XDG_STATE_HOME; else process.env.XDG_STATE_HOME = previousStateHome; rmSync(fixtureRoot, { recursive: true, force: true }) })
 function fixtureCatalog(root = fixtureRoot) {
   mkdirSync(join(root, '.lazy-harness/ssot'), { recursive: true })
   writeFileSync(join(root, '.lazy-harness/ssot/fixture.md'), '# Offline fixture\n')
@@ -37,6 +39,29 @@ function fakeClassifier(calls: any[]) {
 const task: any = { processorId: 'context.references', question: references.referencesQuestion, view: { eventRef: 'event:e1', event: { id: 'e1', kind: 'user.input', sequence: 1, scopeId: 'scope', contextVersion: '1' }, context: { scopeId: 'scope', version: '1', goal: 'Read project facts', references: [{ id: 'doc:one', kind: 'knowledge', version: '1', content: 'Synthetic fact' }] } } }
 
 describe('phase 1 offline attachment', () => {
+  test('input boundary publishes once; shutdown publishes final status without waiting or model access', async () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'lh-session-status-'))), log = join(dir, 'state'), calls: any[] = [], pi = hooks()
+    const config = admitted(dir); config.observeLog = log; config.budget.maxCalls = 0
+    const owner = attachMonitoringPhase1(pi, { root: dir, config, classifier: fakeClassifier(calls) })
+    if (owner.stage !== 'observe') throw Error('observe required')
+    try {
+      pi.emit('session_start'); pi.emit('input', { text: 'offline', source: 'interactive' }); await owner.idle()
+      const { observeDirectory } = await import('../../../.lazy-harness/scripts/monitoring-private-state.ts')
+      const { observationHash } = await import('../extensions/lazy-harness/monitoring/observe-log.ts')
+      const path = join(observeDirectory(dir, log), `status-${observationHash('synthetic-session').slice(0, 16)}.json`)
+      const first = JSON.parse(readFileSync(path, 'utf8'))
+      expect(first.status.attached).toBe(true); expect(first.packageHead).toMatch(/^[a-f0-9]{12}$/)
+      expect(first.packageVersion).toBeString(); expect(first.monitoringManifestVersion).toBeString()
+      pi.emit('input', { text: 'second', source: 'interactive' }); await owner.idle()
+      expect(readFileSync(path, 'utf8')).toBe(JSON.stringify(first, null, 2) + '\n')
+      expect(pi.emit('session_shutdown').every(v => v === undefined)).toBe(true)
+      await owner.idle()
+      const final = JSON.parse(readFileSync(path, 'utf8'))
+      expect(final.status.attached).toBe(false); expect(final.status.reason).toBe('session_shutdown')
+      expect(readdirSync(observeDirectory(dir, log))).not.toContain('status-latest.json')
+      expect(calls).toHaveLength(0)
+    } finally { await owner.close(); rmSync(dir, { recursive: true, force: true }) }
+  })
   test('concurrent Pi streaming and UI notifications preserve capture order', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'lh-pi17-concurrent-')), calls: any[] = []
     const fake = fakeClassifier(calls), notices: string[] = []
@@ -282,7 +307,7 @@ describe('phase 1 offline attachment', () => {
       expect(lines.find(l => l.outcome === 'judged').selectedDocuments).toEqual([{ id: 'doc:fake', version: admitCatalog(dir, config).documents[0].version }])
       expect(lines.find(l => l.outcome === 'judged').reportedTokens).toBe(23)
       expect(lines.find(l => l.outcome === 'judged').confidence).toBe(0.9)
-      const allowed = ['schema', 'time', 'sessionIdHash', 'bindingGeneration', 'frameId', 'eventId', 'trigger', 'outcome', 'decisionMode', 'confidence', 'selectedDocuments', 'candidateCount', 'compaction', 'modelCalls', 'reportedUsd', 'reportedTokens', 'latencyMs', 'budgetRemaining', 'errorClass'].sort()
+      const allowed = ['packageHead', 'schema', 'time', 'sessionIdHash', 'bindingGeneration', 'frameId', 'eventId', 'trigger', 'outcome', 'decisionMode', 'confidence', 'selectedDocuments', 'candidateCount', 'compaction', 'modelCalls', 'reportedUsd', 'reportedTokens', 'latencyMs', 'budgetRemaining', 'errorClass'].sort()
       for (const line of lines) expect(Object.keys(line).sort()).toEqual(allowed)
       for (const forbidden of ['BODY_SECRET_SENTINEL', 'CONVERSATION_SECRET_SENTINEL', 'synthetic-session', 'OPENROUTER_API_KEY', 'questions', 'prompt']) expect(readFileSync(path, 'utf8')).not.toContain(forbidden)
       expect(statSync(path).mode & 0o777).toBe(0o600); expect(statSync(join(path, '..')).mode & 0o777).toBe(0o700)

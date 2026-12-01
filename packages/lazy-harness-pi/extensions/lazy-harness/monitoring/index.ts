@@ -12,7 +12,7 @@ import { classifierFromContext, createPiModelBinding, type ClassifierModel, type
 import { admitCatalog, captureRecord } from './catalog.ts'
 import { createObservation } from './observation.ts'
 import { observationHash } from './observe-log.ts'
-import { notifyMonitoringStatus } from './status-save.ts'
+import { notifyMonitoringStatus, createStatusSaver, statusSessionHash } from './status-save.ts'
 import { resolveMonitoring } from './global.ts'
 import { HARNESS_PACKAGE_ROOT } from './package-root.ts'
 import { handleMonitoringControl } from './manage.ts'
@@ -101,11 +101,12 @@ function composeObserve(pi: PiHooks, root: string, config: MonitoringAttachConfi
     needsPipeline = true
   }
   function stop(why = 'closed') { if (closed) return; closed = true; reason = why; retire(); reads.close(); runtime.dispose(); observer.close() }
+  const saver = createStatusSaver(root, config.observeLog, getStatus)
   const fences = new Set(['session_before_switch', 'session_before_fork', 'session_before_tree', 'session_tree', 'session_before_compact', 'session_compact', 'session_compact_failed', 'session_shutdown'])
   // Synchronous invalidation, asynchronous physical drain; never wait inside lifecycle hooks.
   for (const name of fences) pi.on(name, () => {
+    if (name === 'session_shutdown') { stop('session_shutdown'); if (sessionId) saver.boundary(observationHash(sessionId), true); return undefined }
     if (closed) return undefined
-    if (name === 'session_shutdown') { stop('session_shutdown'); return undefined }
     retire(); reason = name
     if (name.includes('compact')) compaction++; else branch++
     paused = name.startsWith('session_before_')
@@ -114,6 +115,7 @@ function composeObserve(pi: PiHooks, root: string, config: MonitoringAttachConfi
   createPiObservationExtension({ enabled: true, observer })(pi)
   const detach = attachPiFrames(pi, observer, { halt: () => sourceGap('missing_source_frame'), accept(frame, progress) {
     if (closed) return
+    try {
     if (lastFrame && frame.cursor !== lastFrame.cursor + 1) sourceGap('cursor_gap')
     observation.frame(frame); lastFrame = frame
     if (frame.sourceEvent === 'input') observation.sweep(pipeline.selection.traces, config.budget.timeoutMs + JOB_TIMEOUT_MARGIN_MS + SWEEP_GRACE_MS, pipeline.coordinator.traces)
@@ -146,12 +148,14 @@ function composeObserve(pi: PiHooks, root: string, config: MonitoringAttachConfi
     if (frame.sourceEvent === 'tool_call' && p.toolName === 'read') attestor.start({ toolCallId: p.toolCallId, toolName: p.toolName, input: p.input }, root, 'main-agent')
     if (frame.sourceEvent === 'tool_result' && p.toolName === 'read') attestor.complete({ toolCallId: p.toolCallId, toolName: p.toolName, input: p.input, content: p.content, isError: p.isError }, root, 'main-agent', frame.cursor)
     pipeline.accept(frame, progress)
+    } finally { if (frame.sourceEvent === 'input') saver.boundary(observationHash(frame.sessionId)) }
   } })
+  function getStatus() { observation.sweep(pipeline.selection.traces, config.budget.timeoutMs + JOB_TIMEOUT_MARGIN_MS + SWEEP_GRACE_MS, pipeline.coordinator.traces); const attached = !closed, rebuilding = needsPipeline || draining.size > 0; return { attached, paused, rebuilding, ready: attached && !paused && !rebuilding, stage: 'observe', reason, window: (() => { const w = pipeline.window.getStatus() as any, t = pipeline.window.traces; return { state: w.state, sources: w.sources, bytes: w.bytes, lastReason: t.at(-1)?.reason ?? null, renewals: windowRenewals } })(), scope: context ? { sessionIdHash: observationHash(context.scope.sessionId), bindingGeneration: context.scope.bindingGeneration, branchGeneration: branch, compactionGeneration: compaction } : null, generation, catalog: { documents: catalog.documents.map(d => ({ id: d.id, version: d.version, bytes: Buffer.byteLength(d.content), layer: catalogLayer(d.path) })), totalBytes: catalog.documents.reduce((n, d) => n + Buffer.byteLength(d.content), 0) }, watchEvents: ['input'], budget: { used: { ...model.usage }, remaining: model.remaining() }, counters: { ...observation.counters, sourceGaps, sourceGapRecoveries, errors: observation.counters.errors + observation.log.stats.errors }, lastOutcomes: [...observation.recent], log: { path: observation.log.path(), ...observation.log.stats }, classifierStopped: model.stopped } }
   // Observe cannot enqueue or inject. Keep the module-owned route uninstalled until a later active approval.
   return { stage: 'observe' as const, reads, port, report, worker, runtime, get pipeline() { return pipeline }, delivery,
-    status() { observation.sweep(pipeline.selection.traces, config.budget.timeoutMs + JOB_TIMEOUT_MARGIN_MS + SWEEP_GRACE_MS, pipeline.coordinator.traces); const attached = !closed, rebuilding = needsPipeline || draining.size > 0; return { attached, paused, rebuilding, ready: attached && !paused && !rebuilding, stage: 'observe', reason, window: (() => { const w = pipeline.window.getStatus() as any, t = pipeline.window.traces; return { state: w.state, sources: w.sources, bytes: w.bytes, lastReason: t.at(-1)?.reason ?? null, renewals: windowRenewals } })(), scope: context ? { sessionIdHash: observationHash(context.scope.sessionId), bindingGeneration: context.scope.bindingGeneration, branchGeneration: branch, compactionGeneration: compaction } : null, generation, catalog: { documents: catalog.documents.map(d => ({ id: d.id, version: d.version, bytes: Buffer.byteLength(d.content), layer: catalogLayer(d.path) })), totalBytes: catalog.documents.reduce((n, d) => n + Buffer.byteLength(d.content), 0) }, watchEvents: ['input'], budget: { used: { ...model.usage }, remaining: model.remaining() }, counters: { ...observation.counters, sourceGaps, sourceGapRecoveries, errors: observation.counters.errors + observation.log.stats.errors }, lastOutcomes: [...observation.recent], log: { path: observation.log.path(), ...observation.log.stats }, classifierStopped: model.stopped } },
-    async idle() { await pipeline.idle(); await Promise.all([...draining]); await runtime.idle(); await observer.idle(); await observation.log.idle() },
-    async close() { detach(); stop(); await pipeline.idle(); await Promise.all([...draining]); await runtime.idle(); await observer.idle(); await observation.log.idle() },
+    status: getStatus,
+    async idle() { await pipeline.idle(); await Promise.all([...draining]); await runtime.idle(); await observer.idle(); await observation.log.idle(); await saver.idle() },
+    async close() { detach(); stop(); await pipeline.idle(); await Promise.all([...draining]); await runtime.idle(); await observer.idle(); await observation.log.idle(); await saver.idle() },
   }
 }
 /** Extension startup is synchronous/off by default; the running Pi's registry is used only in explicit observe. */
@@ -174,7 +178,7 @@ export function installMonitoringPhase1(pi: ExtensionAPI, root: string) {
   const scopedPi = { on(name: string, handler: (event: any, ctx: any) => unknown) { const list = handlers.get(name) ?? []; list.push(handler); handlers.set(name, list); return () => { const i = list.indexOf(handler); if (i >= 0) list.splice(i, 1) } } }
   pi.registerCommand?.('monitoring', { description: 'Monitoring enable/disable and status (no model calls)', handler: async (args, ctx) => {
     if (handleMonitoringControl(args, root, ctx.ui)) return
-    await notifyMonitoringStatus(args, ctx.ui, root, config.observeLog, () => ({ ...(owner?.stage === 'observe' ? owner.status() : { attached: false, paused: false, rebuilding: false, ready: false, stage: 'observe', reason: 'awaiting_session_start' }), packageRoot: HARNESS_PACKAGE_ROOT, configSource: effective.configSource, configReason: effective.reason, allowlistMember: effective.allowlistMember }))
+    await notifyMonitoringStatus(args, ctx.ui, root, config.observeLog, () => ({ ...(owner?.stage === 'observe' ? owner.status() : { attached: false, paused: false, rebuilding: false, ready: false, stage: 'observe', reason: 'awaiting_session_start' }), packageRoot: HARNESS_PACKAGE_ROOT, configSource: effective.configSource, configReason: effective.reason, allowlistMember: effective.allowlistMember }), undefined, statusSessionHash(ctx))
   } })
   // Register synchronously; forward the actual session_start only AFTER context registry admission.
   // No fabricated frame/session or handler added too late to see its initiating event.

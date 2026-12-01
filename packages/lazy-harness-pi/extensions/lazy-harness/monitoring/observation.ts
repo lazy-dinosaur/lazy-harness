@@ -1,11 +1,13 @@
 import { judgementEntriesFromExchange } from '../../../../../vendor/lazy-harness-monitoring/packages/core/src/engine/monitoring-engine-judgement-log.ts'
 import { createObserveLog, observationHash, type ObserveOutcome } from './observe-log.ts'
+import { monitoringProvenance } from './provenance.ts'
 import type { MonitoringAttachConfig } from './config.ts'
 
 type Frame = { id: string; sessionId: string; binding: number; sourceEvent: string; behavior?: string }
 type Summary = { frame: Frame; at: number; calls: number; usd: number | null; tokens: number | null; mode: ObserveOutcome['decisionMode']; confidence: number | null; selected: string[]; failed: boolean; compactCalls: number; compactUsd: number | null; compactTokens: number | null; failure?: string; final?: boolean }
 /** Host projection of public module trace/notes and judgement-log codec. No bodies/reasons retained. */
 export function createObservation(root: string, config: MonitoringAttachConfig) {
+  const { packageHead } = monitoringProvenance()
   const log = createObserveLog(root, config.observeLog), frames = new Map<string, Summary>()
   const counters = { framesSeen: 0, judgements: 0, runs: 0, skips: 0, defers: 0, compactions: 0, errors: 0 }
   const recent: Array<Pick<ObserveOutcome, 'frameId' | 'eventId' | 'outcome' | 'decisionMode' | 'selectedDocuments' | 'errorClass'>> = []
@@ -14,7 +16,7 @@ export function createObservation(root: string, config: MonitoringAttachConfig) 
   function emit(s: Summary, outcome: ObserveOutcome['outcome'], errorClass: string | null, compaction: ObserveOutcome['compaction'] = null, force = false) {
     const stored = frames.get(s.frame.id)
     if (outcome !== 'compaction') { if (stored?.final && !force) return; if (stored) stored.final = true }
-    const row: ObserveOutcome = { schema: 'lazy-harness-observe/v1', time: new Date().toISOString(), sessionIdHash: observationHash(s.frame.sessionId), bindingGeneration: s.frame.binding, frameId: s.frame.id, eventId: s.frame.id, trigger: s.frame.sourceEvent, outcome, decisionMode: s.mode, confidence: s.confidence, selectedDocuments: config.catalog.filter(d => s.selected.includes(d.id)).map(d => ({ id: d.id, version: versions.get(d.id)! })), candidateCount: config.catalog.length, compaction, modelCalls: s.calls, reportedUsd: s.usd, reportedTokens: s.tokens, latencyMs: Math.max(0, performance.now() - s.at), budgetRemaining: remaining(), errorClass }
+    const row: ObserveOutcome = { packageHead, schema: 'lazy-harness-observe/v1', time: new Date().toISOString(), sessionIdHash: observationHash(s.frame.sessionId), bindingGeneration: s.frame.binding, frameId: s.frame.id, eventId: s.frame.id, trigger: s.frame.sourceEvent, outcome, decisionMode: s.mode, confidence: s.confidence, selectedDocuments: config.catalog.filter(d => s.selected.includes(d.id)).map(d => ({ id: d.id, version: versions.get(d.id)! })), candidateCount: config.catalog.length, compaction, modelCalls: s.calls, reportedUsd: s.usd, reportedTokens: s.tokens, latencyMs: Math.max(0, performance.now() - s.at), budgetRemaining: remaining(), errorClass }
     if (outcome === 'judged') { counters.judgements++; if (s.mode === 'run') counters.runs++; if (s.mode === 'skip') counters.skips++; if (s.mode === 'defer') counters.defers++ }
     if (outcome === 'failed') counters.errors++
     if (outcome === 'compaction') counters.compactions++

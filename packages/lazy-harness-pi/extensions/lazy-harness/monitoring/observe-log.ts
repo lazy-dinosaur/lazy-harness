@@ -6,6 +6,7 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 
 export const observationHash = (value: string) => createHash('sha256').update(value).digest('hex')
 export type ObserveOutcome = {
+  packageHead?: string
   schema: 'lazy-harness-observe/v1'; time: string; sessionIdHash: string; bindingGeneration: number
   frameId: string; eventId: string; trigger: string; outcome: 'judged' | 'skipped' | 'refused' | 'failed' | 'compaction'
   decisionMode: 'run' | 'skip' | 'defer' | null; confidence: number | null
@@ -45,8 +46,8 @@ export function createObserveLog(root: string, setting?: false | string, options
       if (setting === false) return
       if (queued >= 64) { stats.dropped++; return }
       // Explicit top-level whitelist; unknown fields (including future trace bodies) cannot escape.
-      const { schema, time, sessionIdHash, bindingGeneration, frameId, eventId, trigger, outcome, decisionMode, confidence, selectedDocuments, candidateCount, compaction, modelCalls, reportedUsd, reportedTokens, latencyMs, budgetRemaining, errorClass } = row
-      const line = JSON.stringify({ schema, time, sessionIdHash, bindingGeneration, frameId, eventId, trigger, outcome, decisionMode, confidence, selectedDocuments: selectedDocuments.map(({ id, version }) => ({ id, version })), candidateCount, compaction: compaction && { kept: compaction.kept, dropped: compaction.dropped, withinBudget: compaction.withinBudget }, modelCalls, reportedUsd, reportedTokens, latencyMs, budgetRemaining: { calls: budgetRemaining.calls, usd: budgetRemaining.usd, tokens: budgetRemaining.tokens }, errorClass }) + '\n'
+      const { packageHead, schema, time, sessionIdHash, bindingGeneration, frameId, eventId, trigger, outcome, decisionMode, confidence, selectedDocuments, candidateCount, compaction, modelCalls, reportedUsd, reportedTokens, latencyMs, budgetRemaining, errorClass } = row
+      const line = JSON.stringify({ packageHead: /^[a-f0-9]{12}$/.test(packageHead ?? '') ? packageHead : undefined, schema, time, sessionIdHash, bindingGeneration, frameId, eventId, trigger, outcome, decisionMode, confidence, selectedDocuments: selectedDocuments.map(({ id, version }) => ({ id, version })), candidateCount, compaction: compaction && { kept: compaction.kept, dropped: compaction.dropped, withinBudget: compaction.withinBudget }, modelCalls, reportedUsd, reportedTokens, latencyMs, budgetRemaining: { calls: budgetRemaining.calls, usd: budgetRemaining.usd, tokens: budgetRemaining.tokens }, errorClass }) + '\n'
       queued++
       pending = pending.then(async () => {
         await prepare()

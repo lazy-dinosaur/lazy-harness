@@ -3,6 +3,8 @@
 
 Status: P0–P2 official-API synthetic integration approved; P3–P6 remain proposed
 
+2026-11-30 approved option A, go all the way: isolated unmerged host PR for per-session private status snapshots (60 s input throttle, best-effort shutdown, 14 days/max 16), additive package HEAD in observe rows and privacy-preserving Sessions report; owners/budgets remain per session, daily log cap shared. Primary monitoring-thin-consumer SDD and monitoring-attach-phase1 TDD; zero real model calls, unchanged dependencies/locks/module pin, no GitHub issue mutations.
+
 2026-11-30 approved both now: private-by-default reports and Pi 1.7 host notification atomicity/source-gap recovery; isolated unmerged host PR, unchanged module/pin/lockfiles, offline SDK 1.5/1.7 and optional Fabric matrix, zero real model calls; SDD/TDD and pi17-gap-privacy evidence own results.
 
 2026-11-28 approved issue #54: one isolated unmerged PR for host automatic catalogs, no-document/no-spend guard and separate host/package report provenance; offline validation and clean-main comparison, zero real model calls; primary monitoring-thin-consumer SDD and monitoring-attach-phase1 TDD.

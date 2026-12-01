@@ -19,6 +19,7 @@ export function projectObserve(value: unknown): Obj | null {
   const v = obj(value)
   if (v.schema !== 'lazy-harness-observe/v1') return null
   const result: Obj = { ...pick(v, ['schema', 'time', 'sessionIdHash', 'frameId', 'eventId', 'trigger', 'errorClass'], ['bindingGeneration', 'confidence', 'candidateCount', 'modelCalls', 'reportedUsd', 'reportedTokens', 'latencyMs']), outcome: ['judged', 'skipped', 'refused', 'failed', 'compaction'].includes(v.outcome) ? v.outcome : null, decisionMode: ['run', 'skip', 'defer'].includes(v.decisionMode) ? v.decisionMode : null, selectedDocuments: documents(v.selectedDocuments), budgetRemaining: pick(v.budgetRemaining, [], ['calls', 'usd', 'tokens']) }
+  if (/^[a-f0-9]{12}$/.test(v.packageHead)) result.packageHead = v.packageHead
   for (const k of ['confidence', 'reportedUsd', 'reportedTokens', 'errorClass']) result[k] ??= null
   result.compaction = v.compaction ? { ...pick(v.compaction, [], ['kept', 'dropped']), withinBudget: typeof v.compaction.withinBudget === 'boolean' ? v.compaction.withinBudget : null } : null
   return result

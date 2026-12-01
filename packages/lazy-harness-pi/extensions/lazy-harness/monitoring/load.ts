@@ -1,7 +1,7 @@
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent'
 import { resolveMonitoring } from './global.ts'
 import { HARNESS_PACKAGE_ROOT } from './package-root.ts'
-import { notifyMonitoringStatus } from './status-save.ts'
+import { notifyMonitoringStatus, statusSessionHash } from './status-save.ts'
 import { handleMonitoringControl } from './manage.ts'
 
 export const MONITORING_INSTALL_HINT = 'From the lazy-harness source checkout run: git submodule update --init --recursive vendor/lazy-harness-monitoring; bun install --frozen-lockfile; (cd vendor/lazy-harness-monitoring && bun install --frozen-lockfile). Then lazy pi install and /reload.'
@@ -19,7 +19,7 @@ export function installOptionalMonitoring(pi: ExtensionAPI, root: string, load: 
   pi.registerCommand('monitoring', { description: 'Monitoring enable/disable and status (no model calls)', handler: async (args, ctx) => {
     if (handleMonitoringControl(args, root, ctx.ui)) return
     if (command) { await command.handler(args, ctx); return }
-    await notifyMonitoringStatus(args, ctx.ui, root, config.observeLog, () => ({ attached: false, paused: false, rebuilding: false, ready: false, stage: 'off', packageRoot: HARNESS_PACKAGE_ROOT, configSource, configReason: effective.reason, allowlistMember: effective.allowlistMember, reason, installHint: MONITORING_INSTALL_HINT }))
+    await notifyMonitoringStatus(args, ctx.ui, root, config.observeLog, () => ({ attached: false, paused: false, rebuilding: false, ready: false, stage: 'off', packageRoot: HARNESS_PACKAGE_ROOT, configSource, configReason: effective.reason, allowlistMember: effective.allowlistMember, reason, installHint: MONITORING_INSTALL_HINT }), undefined, statusSessionHash(ctx))
   } })
   if (config.references.stage !== 'observe') return
   let started = false
