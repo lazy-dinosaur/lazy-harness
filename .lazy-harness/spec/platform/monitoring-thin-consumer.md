@@ -22,6 +22,7 @@ User-confirmed: 2026-11-13, option A. Phase 1 only; no live activation or paid c
   - keep rule-steering and memory unavailable; use the module in-memory worker default
   - fence read records, capture and frame admission at lifecycle boundaries and changed catalog bytes
   - observe metadata only outside Git with bounded private logs; status and log failures must never call a model or block Pi
+  - keep monitoring owners, windows and lifetime budgets per session; share only project config, daily log cap and private per-session snapshot directory
   - resume completed same-session fences with fresh scoped pipelines while preserving lifetime reservations and no-retry state
 - Must not:
   - add a pi-fabric dependency or call the monitoring eval transport as production transport
@@ -33,6 +34,68 @@ User-confirmed: 2026-11-13, option A. Phase 1 only; no live activation or paid c
   - `.lazy-harness/spec/platform/module-composition.md`
   - `.lazy-harness/tests/monitoring-attach-phase1.md`
   - `.lazy-harness/tests/test-strategy.xml`
+
+## Multi-session diagnostics (2026-11-30, approved option A)
+
+Confidence: code-evidence and offline synthetic fixtures; not live provider qualification.
+Each Pi process owns its monitoring window, counters and classifier lifetime budget. A session judges
+only its own inputs. `maxCalls` and reserved USD are **per session**, not a project/account cap;
+totals scale with open sessions. Project config and the append-only daily observe log are shared.
+The 2 MiB/day log cap is shared, not multiplied by the number of sessions. Each row retains its
+session hash; new v1 rows optionally add a 12-character `packageHead` (old rows remain valid/unknown).
+No module source, manifest contract, dependency, lockfile or submodule pin changes are involved.
+
+Status publication replaces the last-saver-wins singleton with `status-<sessionIdHash16>.json` in
+that same external project state directory. Each envelope contains `savedAt`, full `sessionIdHash`,
+package HEAD short (12), package version, monitoring manifest version (when available), and the
+existing nested allowlisted status projection. Provenance is resolved once per process at composition
+or explicit save, never by spawning Git for each input. Files are atomic/private 0600, directory 0700;
+Git/worktree, symlink and unsafe-link protections are the same as report output. Existing
+`status-latest.json` is **read-only legacy**, labelled `session-unknown`, never correlated by its scope.
+
+`/monitoring status --save` awaits publication immediately and bypasses the automatic throttle.
+Automatic publication runs at input boundaries at most once per 60 seconds per owner (reservation
+before asynchronous work; clock rollback cannot bypass it). Shutdown attempts a final write, even
+inside the throttle interval; all automatic paths are fire-and-forget, bounded and rejection-sunk,
+never awaiting filesystem/model work in a Pi notification. Best-effort shutdown is not process-kill
+or restart durability. Off/unavailable loaders retain explicit save with the real context session id;
+no automatic monitoring hooks are installed when off. `observeLog: false` still uses the default
+external location for snapshots, consistent with explicit status-save behavior.
+
+Publication retains at most 16 regular session snapshots and prunes files older than 14 days by
+mtime; legacy/unrelated files are not rewritten or deleted. In-process publications serialize;
+separate processes atomically publish different session files using unique temporary names. Retention
+ignores disappeared files and atomically retires each victim to a unique private name before checking
+inode/mtime. A concurrently refreshed replacement is restored only if no newer publication exists;
+retention never unlinks a newly published session path from a stale scan.
+The report reads at most 16 current snapshots, shows at most 8 most recent (plus legacy), and includes
+all snapshot-only sessions in the Sessions table. Selected rows remain a today/yesterday bounded tail.
+Snapshot age is savedAt age, not a live-health claim. First/last timestamps are row times only.
+Package `stale` means different from the newest timestamped head evidence among the selected rows
+and snapshots; it is not a Git ancestry comparison or a claim that another session is currently open.
+
+Reports group by full hash **before redaction**, then replace it everywhere with sample-local `s-1..N`
+labels (including row lists and nested status scopes). Labels are not derived from hashes and are not
+stable cross-report identities. Unknown/legacy provenance is `session-unknown`. Default output exposes
+no session hash prefix; `--show-identifiers` exposes only eight characters of a session hash. Existing
+doc-N aliases, salted host label, credential refusal and no-path/id/hostname defaults stay intact.
+The table covers package head, first/last row, rows, judged run/skip/defer, skipped, failed, source-gap
+rows, model calls, reported USD and missing-cost count, snapshot age/readiness/reason/frames/window,
+source gaps/recoveries and lifetime budget used/remaining. All-session summary and row samples remain.
+
+### Multi-session Implementation map
+
+- `monitoring/status-save.ts`: `createStatusSaver`, `statusSessionHash`, `notifyMonitoringStatus`; throttle, bounded publication queue and explicit command.
+- `monitoring/index.ts`: `composeObserve` input/final-shutdown boundaries and `getStatus`; loader `load.ts` supplies real session identity without loading vendor.
+- `monitoring/provenance.ts`: `monitoringProvenance`; process-cached executing package metadata, reused by `observation.ts` and `observe-log.ts` for optional row HEAD.
+- `.lazy-harness/scripts/monitoring-session-state.ts`: `saveSessionSnapshot`, `retireSessionSnapshot`, `readSessionSnapshots`; private publication, race-safe retention and legacy compatibility.
+- `.lazy-harness/scripts/monitoring-report-sessions.ts`: `sessionReport`; aggregation and non-reversible labels; `monitoring-report.ts` composes the table, snapshots, summary and rows.
+- `.lazy-harness/scripts/monitoring-report-data.ts`: `projectObserve` optional HEAD allowlist and existing `projectStatus` projection.
+- Protection: `packages/lazy-harness-pi/tests/monitoring-report.test.ts` and `monitoring-attach-phase1.test.ts`; TDD `.lazy-harness/tests/monitoring-attach-phase1.md`.
+
+Discovery capture / Rule placement: this SDD is primary; TDD has the four-layer matrix, planning one
+line and graph rows cover the new implementation files. No new operating rule or ADR is introduced.
+Direct record/source inspection honors the user's zero-real-model-call prohibition, including Reader.
 
 ## Non-framework hosts and package provenance — issue #54 (2026-11-28)
 
@@ -488,7 +551,7 @@ direct bounded record inspection replaces Reader dispatch under the explicit pro
 ## Offline report collector (2026-11-14, user-approved A1)
 
 `/monitoring status --save` notifies the same metadata JSON as plain status and explicitly saves
-it as `status-latest.json` in the project's external observe state directory. The file is 0600,
+it as `status-<sessionIdHash16>.json` (the per-session envelope above) in the project's external observe state directory. The file is 0600,
 its directory 0700; unsafe/Git/symlink locations fail with an advisory notice. Plain status remains
 unchanged. Saving works in the optional loader's unavailable/awaiting status without loading vendor
 code. `observeLog: false` still permits explicit snapshots at the default state location; custom
@@ -498,7 +561,7 @@ string bases are honored. Off retains the vendor-free control/status command. Th
 Bash-3.2-compatible dispatcher + Bun offline collection, with no model/client imports or new deps.
 It collects OS/arch/hostname, host HEAD/dirty, pinned monitoring submodule status, bun/node/pi
 versions (missing is noted), config existence and ONLY stage/catalog id/path/readFormat/numeric
-budget fields, an allowlisted saved status with mtime age, and last N (default 20, range 1..1000)
+budget fields, allowlisted per-session snapshots with savedAt age (legacy uses mtime), and last N (default 20, range 1..1000)
 physical lines across yesterday/today UTC. Unknown schema/malformed rows are omitted, nested v1
 observe metadata is explicitly projected; unknown extra keys never escape. Summary counts are by
 outcome/mode/errorClass, calls/reported USD (missing costs noted), nearest-rank latency p50/p95.

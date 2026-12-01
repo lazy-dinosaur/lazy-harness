@@ -1,10 +1,12 @@
+import { sessionReport } from './monitoring-report-sessions.ts'
+import { readSessionSnapshots } from './monitoring-session-state.ts'
 import { reportRedactor } from './monitoring-report-redact.ts'
 import { reportHostLabel } from './monitoring-private-state.ts'
 import { spawnSync } from 'node:child_process'
 import { resolveReportPackage } from './monitoring-report-package.ts'
 import { hostname, homedir, platform, arch } from 'node:os'
 import { join, resolve } from 'node:path'
-import { projectConfig, projectObserve, projectStatus, privacy, summarize } from './monitoring-report-data.ts'
+import { projectConfig, projectObserve, privacy, summarize } from './monitoring-report-data.ts'
 import { observeDirectory, assertOutsideGit, readMetadata, writePrivate } from './monitoring-private-state.ts'
 
 export type Runner = (command: string, args: string[], cwd: string) => { ok: boolean; stdout: string }
@@ -51,13 +53,7 @@ export async function collectReport(root: string, lines = 20, options: { runner?
   if (config) config = redact(config)
   const setting = typeof raw?.observeLog === 'string' ? raw.observeLog : undefined
   const state = observeDirectory(root, setting)
-  await assertOutsideGit(join(state, 'status-latest.json'))
-  const status = await readMetadata(join(state, 'status-latest.json'), 65536)
-  let statusText = 'No saved snapshot. Run /monitoring status --save in Pi.'
-  if (status) {
-    try { statusText = `Snapshot age: ${Math.max(0, Math.floor((now - status.mtimeMs) / 1000))} seconds (saved file mtime; not live status).\n\n` + json(redact(projectStatus(JSON.parse(status.text)))) }
-    catch { statusText = 'Invalid saved status JSON (omitted).' }
-  }
+  const snapshots = await readSessionSnapshots(state, now)
   const candidates: unknown[] = [], notes: string[] = []
   for (const offset of [1, 0]) {
     const date = new Date(now - offset * 86400000).toISOString().slice(0, 10)
@@ -68,20 +64,21 @@ export async function collectReport(root: string, lines = 20, options: { runner?
       try { candidates.push(JSON.parse(line)) } catch { notes.push('Malformed observe row omitted.') }
     }
   }
-  const rows = candidates.slice(-lines).map(projectObserve).filter((r): r is NonNullable<typeof r> => r !== null).map(r => redact(r))
+  const projected = candidates.slice(-lines).map(projectObserve).filter((r): r is NonNullable<typeof r> => r !== null)
+  const sessions = sessionReport(projected, snapshots, now, redact, options.showIdentifiers)
+  const rows = sessions.rows
   const summary = summarize(rows), table = ['| Dimension | Value | Count |', '| --- | --- | ---: |']
   const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/[\r\n]/g, ' ')
   for (const key of ['outcome', 'mode', 'errorClass'] as const) for (const [value, count] of summary[key]) table.push(`| ${key} | ${cell(value)} | ${count} |`)
   const host = options.showIdentifiers ? options.host ?? hostname() : await reportHostLabel(state, options.host ?? hostname()), date = new Date(now).toISOString().slice(0, 10)
   const head = command('git', ['rev-parse', 'HEAD'])
   const dirty = command('git', ['status', '--porcelain', '--untracked-files=normal'])
-  let savedRoot: unknown
-  try { savedRoot = status && JSON.parse(status.text).packageRoot } catch { /* invalid status */ }
+  const savedRoot = snapshots.find(s => s.snapshot.status.packageRoot)?.snapshot.status.packageRoot
   const pkg = await resolveReportPackage(root, options, savedRoot)
   const packageHead = pkg ? command('git', ['rev-parse', 'HEAD'], pkg.root) : 'not found'
   const packageDirty = pkg ? command('git', ['status', '--porcelain', '--untracked-files=normal'], pkg.root) : 'unavailable'
   const submodule = pkg ? command('git', ['submodule', 'status', 'vendor/lazy-harness-monitoring'], pkg.root) || 'not found' : 'not found'
-  const report = [`# Monitoring report`, '', `Host: ${host}`, `Date (UTC): ${date}`, `OS/arch: ${options.os ?? platform() + '/' + arch()}`, `Host project HEAD: ${head}`, `Host project dirty: ${dirty === 'unavailable' ? 'unknown' : Boolean(dirty)}`, '', '## lazy-harness package', '', `Package root: ${options.showIdentifiers ? pkg?.root ?? 'not found' : '<package-root>'}`, `Package git checkout: ${packageHead !== 'unavailable' && packageHead !== 'not found'}`, `Package HEAD: ${packageHead}`, `Package dirty: ${packageDirty === 'unavailable' ? 'unknown' : Boolean(packageDirty)}`, `Package version: ${pkg?.version ?? 'not found'}`, `Monitoring manifest version: ${pkg?.moduleVersion ?? 'not found'}`, '', '## Versions / pinned module', '', json({ bun: command('bun', ['--version']), node: command('node', ['--version']), pi: command('pi', ['--version']), submodule: options.showIdentifiers ? submodule : submodule.split(/\s+/).filter(Boolean)[0] ?? 'not found' }), '', '## Host-local config (allowlist only)', '', configNote, ...(config ? [json(config)] : []), '', '## Saved status (allowlist only)', '', statusText, '', `## Recent observe rows (today/yesterday UTC, last ${lines} lines, v1 allowlist only)`, '', json(rows), ...new Set(notes), '', `## Summary (${rows.length} projected rows; sample only, not lifetime totals)`, '', ...table, '', `Total model calls: ${summary.calls}`, `Reported USD: ${summary.usd ?? 'unknown'} (${summary.usdMissing} rows without reported cost)`, `Latency p50 / p95 (nearest-rank ms): ${summary.p50 ?? 'unknown'} / ${summary.p95 ?? 'unknown'}`, '', 'Offline collection only. No model calls. No conversation or record bodies collected.', options.showIdentifiers ? 'WARNING: Identifiers included; hostnames and catalog ids/paths may identify your project.' : 'Identifiers redacted by default; review metadata before sharing.', ''].join('\n')
+  const report = [`# Monitoring report`, '', `Host: ${host}`, `Date (UTC): ${date}`, `OS/arch: ${options.os ?? platform() + '/' + arch()}`, `Host project HEAD: ${head}`, `Host project dirty: ${dirty === 'unavailable' ? 'unknown' : Boolean(dirty)}`, '', '## lazy-harness package', '', `Package root: ${options.showIdentifiers ? pkg?.root ?? 'not found' : '<package-root>'}`, `Package git checkout: ${packageHead !== 'unavailable' && packageHead !== 'not found'}`, `Package HEAD: ${packageHead}`, `Package dirty: ${packageDirty === 'unavailable' ? 'unknown' : Boolean(packageDirty)}`, `Package version: ${pkg?.version ?? 'not found'}`, `Monitoring manifest version: ${pkg?.moduleVersion ?? 'not found'}`, '', '## Versions / pinned module', '', json({ bun: command('bun', ['--version']), node: command('node', ['--version']), pi: command('pi', ['--version']), submodule: options.showIdentifiers ? submodule : submodule.split(/\s+/).filter(Boolean)[0] ?? 'not found' }), '', '## Host-local config (allowlist only)', '', configNote, ...(config ? [json(config)] : []), '', '## Sessions', '', 'Budgets are per session; totals scale with open sessions. Rows and costs below are the selected sample, not lifetime totals. Package head stale compares with the latest timestamped package-head evidence in this sample/snapshots, not Git ancestry.', '', sessions.table, '', '## Per-session snapshots (allowlist only)', '', sessions.snapshotText, '', `## Recent observe rows (today/yesterday UTC, last ${lines} lines, v1 allowlist only)`, '', json(rows), ...new Set(notes), '', `## All sessions (sample) — Summary (${rows.length} projected rows; sample only, not lifetime totals)`, '', ...table, '', `Total model calls: ${summary.calls}`, `Reported USD: ${summary.usd ?? 'unknown'} (${summary.usdMissing} rows without reported cost)`, `Latency p50 / p95 (nearest-rank ms): ${summary.p50 ?? 'unknown'} / ${summary.p95 ?? 'unknown'}`, '', 'Offline collection only. No model calls. No conversation or record bodies collected.', options.showIdentifiers ? 'WARNING: Identifiers included; hostnames and catalog ids/paths may identify your project.' : 'Identifiers redacted by default; review metadata before sharing.', ''].join('\n')
   return { report: privacy(report, home), title: privacy(`monitoring report: ${host} ${date}`, home) }
 }
 export function issueCommand(repo: string, title: string, report: string, label: boolean) {

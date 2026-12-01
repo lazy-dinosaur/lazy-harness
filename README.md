@@ -142,6 +142,16 @@ within that budget. Use repeated `--doc PATH`, `--no-default-docs`, `--calls N`,
 Read format detects the hashline package in Pi settings, otherwise uses plain Pi read text.
 Manual-file fallback: see the [SDD configuration contract](.lazy-harness/spec/platform/monitoring-thin-consumer.md#configuration-manual-file-fallback).
 
+**Per-session status:** `/monitoring status --save` immediately saves a private snapshot for the
+current Pi session. Observe mode also saves at input boundaries (at most once per 60 seconds) and
+best-effort on shutdown. Snapshots are outside Git (0600 files / 0700 directory), retained for
+14 days with at most 16 session files; old `status-latest.json` is read only as legacy/session-unknown.
+`lazy monitoring report` shows a **Sessions** breakdown plus at most eight recent snapshots and the
+all-session sample summary. Session windows, counters and budgets are independent; budgets are
+**per session**, so totals scale with open sessions. The project daily log cap remains shared.
+Reports use sample-local `s-1..N` labels by default, not session hashes; `--show-identifiers` explicitly
+adds eight-character session hash prefixes. Package HEAD distinguishes stale-code samples.
+
 ### Global monitoring allowlist (macOS/Linux)
 
 Instead of creating per-project files with `lazy monitoring enable`, explicitly allowlist projects:
