@@ -315,8 +315,10 @@ function inspect(args: Args): GraphHygieneResult {
           proposal: 'LLM verdict: if this fact is genuinely obsolete now that the file is gone, append a same-id supersede marker citing ADR 0050 as the ACTUAL reason; if the fact still matters as history, KEEP it. Never delete or rewrite the original row (append-only).',
         })
       }
-      if (path.startsWith('.') && !existsSync(join(args.root, path))) {
-        if (existsInSource(args, path)) {
+      // `file#symbol` / `file#heading` references point at a symbol inside an existing file: check the file part only.
+      const filePath = path.split('#')[0]
+      if (filePath.startsWith('.') && !existsSync(join(args.root, filePath))) {
+        if (existsInSource(args, filePath)) {
           sourceOnlyPaths += 1
           continue
         }
