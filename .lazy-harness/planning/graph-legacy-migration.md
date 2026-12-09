@@ -1,6 +1,6 @@
 # Graph Legacy-Schema Migration
 
-Status: in progress (batches 1-2 applied, batch 3 proposed)
+Status: in progress (batches 1-3 done; batch 4 missing-path proposal awaiting approval)
 Date: 2026-11-14
 Skill: `packages/lazy-harness-pi/skills/lazy-graph-migrate/SKILL.md`
 Graph: `.lazy-harness/knowledge/graph.jsonl`
@@ -50,7 +50,7 @@ Status after batch 1: knowledge PR #63 merged; before it, lazy-harness PR #62 fi
 | 208 | `kg_phase5_adr0039_superseded` | ADR 0039 and 0041 both exist |
 | 209-211 | phase 5 rule lifecycle rows | `check_rule_action_boundary_legacy_no_project_policy` exists |
 
-### Batch 3 (proposal, awaiting user approval) — lines 212-217, 247, 248, 295-303, 643, 644: all KEEP
+### Batch 3 (user "추천대로 진행해줘", 2026-11-14, approved as proposed) — lines 212-217, 247, 248, 295-303, 643, 644: all KEEP
 
 | Lines | Evidence |
 |---|---|
@@ -63,3 +63,14 @@ Status after batch 1: knowledge PR #63 merged; before it, lazy-harness PR #62 fi
 | 643, 644 | `pi-agent-package.md`, README macOS/Linux dependency lines; `install.sh` `require_command git` (lines 122-182) |
 
 After batch 3 every legacy-schema candidate has a verdict (35 candidates remain listed by shape: 33 KEEP + the 2 superseded ids are retired). Next: the 25 missing-path rows (FIX / ADD / SUPERSEDE).
+
+### Batch 4 (proposal, awaiting user approval) — 25 missing-path warnings on 21 active rows
+
+| Group | Lines | Finding | Verdict |
+|---|---|---|---|
+| A anchor | 714, 718, 728, 729, 730, 731, 759, 760, 765 | `links[].target` is `file#symbol`; the file AND the symbol exist. `graph-hygiene.ts extractPaths` checks the whole string incl. `#symbol` as a path (false positive) | KEEP rows; fix `graph-hygiene.ts` to strip a `#anchor` before the existence check (+ self-test) |
+| B command | 648, 649 | `evidence[].path` holds a CLI command (`lazy pi install --dry-run ...`, `lazy agent activate ...`); `pi-package.ts` (install --local/--global) and `agent-activate.ts` (.pi/.omp APPEND_SYSTEM.md) exist | CONVERT: same fact, evidence as `{type: command, command, path: <script>}` + same-id supersede marker |
+| C jcode | 694, 695, 697, 699, 700, 703, 706, 708, 713 | links to `jcode-adapter.ts`, `jcode-package.ts`, `check-agent-model-routing.py` — removed by ADR 0050; `tests/jcode-agent-adapter.md` and `tests/jcode-typed-review-routing.md` are `retired-history`; `check_jcode_agent_adapter` no longer in self-test | SUPERSEDE (reason: ADR 0050 Pi/OMP-only runtime removed the Jcode adapter) |
+| D artifact | 739 | `evidence[].path` = `.pi-subagents/artifacts/7bd36fb6_reviewer_0_output.md`, a transient reviewer artifact never kept in the repo; the row object (`.lazy-harness/evidence/dedicated-reader-runtime-v1-20260906.md`) and other evidence remain | CONVERT: keep the review quote with a non-path ref (`pi-subagents reviewer 7bd36fb6, artifact not retained`) |
+
+Note: 24 `kg_jcode*` ids exist; only the 9 above point at removed paths. The other jcode rows are outside this batch (no path issue) and stay for a later per-row review.
