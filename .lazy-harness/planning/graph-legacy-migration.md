@@ -1,6 +1,6 @@
 # Graph Legacy-Schema Migration
 
-Status: in progress (batches 1-3 done; batch 4 missing-path proposal awaiting approval)
+Status: complete for legacy-schema and missing-path candidates (batches 1-4, 2026-11-14)
 Date: 2026-11-14
 Skill: `packages/lazy-harness-pi/skills/lazy-graph-migrate/SKILL.md`
 Graph: `.lazy-harness/knowledge/graph.jsonl`
@@ -64,7 +64,7 @@ Status after batch 1: knowledge PR #63 merged; before it, lazy-harness PR #62 fi
 
 After batch 3 every legacy-schema candidate has a verdict (35 candidates remain listed by shape: 33 KEEP + the 2 superseded ids are retired). Next: the 25 missing-path rows (FIX / ADD / SUPERSEDE).
 
-### Batch 4 (proposal, awaiting user approval) — 25 missing-path warnings on 21 active rows
+### Batch 4 (user "추천대로 진행해줘", 2026-11-14, applied as proposed) — 25 missing-path warnings on 21 active rows
 
 | Group | Lines | Finding | Verdict |
 |---|---|---|---|
@@ -74,3 +74,11 @@ After batch 3 every legacy-schema candidate has a verdict (35 candidates remain 
 | D artifact | 739 | `evidence[].path` = `.pi-subagents/artifacts/7bd36fb6_reviewer_0_output.md`, a transient reviewer artifact never kept in the repo; the row object (`.lazy-harness/evidence/dedicated-reader-runtime-v1-20260906.md`) and other evidence remain | CONVERT: keep the review quote with a non-path ref (`pi-subagents reviewer 7bd36fb6, artifact not retained`) |
 
 Note: 24 `kg_jcode*` ids exist; only the 9 above point at removed paths. The other jcode rows are outside this batch (no path issue) and stay for a later per-row review.
+
+Applied: lazy-harness PR #66 (`graph-hygiene.ts` checks the file part of `file#symbol`; group A false positives gone). Graph rows: CONVERT 648 → `kg_pi_omp_global_bootstrap_default_20260623_v2`, 649 → `kg_pi_omp_project_activation_command_20260623_v2`, 739 → `kg_reader_adversarial_static_closure_20260907_v2` (each old id gets a same-id supersede marker); SUPERSEDE the 9 Jcode adapter rows citing ADR 0050. Result: missing-path warnings 25 → 0 in the source checkout, duplicate ids 0, superseded trails 14.
+
+## Remaining (not in this migration)
+
+- 33 KEEP legacy-shape rows keep appearing as shape-only candidates (by design; shape alone is not a reason to churn).
+- 15 other `kg_jcode*` rows without path problems: per-row review later.
+- 107 record-body jcode mentions: manual per-case body review (detection only).
