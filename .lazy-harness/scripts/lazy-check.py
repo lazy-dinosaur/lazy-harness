@@ -157,7 +157,9 @@ def check_graph_ids(errors: list[CheckIssue]) -> None:
     graph = LAZY / "knowledge" / "graph.jsonl"
     if not graph.exists():
         return
-    ids: dict[str, int] = {}
+    # progressive-knowledge-graph SDD (same rule as graph-hygiene.ts): a same-id group with AT MOST ONE active
+    # (non-superseded) row plus superseded history is a legitimate trail; only 2+ ACTIVE rows sharing an id are a duplicate.
+    active: dict[str, int] = {}
     try:
         for index, line in enumerate(graph.read_text(encoding="utf-8").splitlines(), start=1):
             if not line.strip():
@@ -167,11 +169,12 @@ def check_graph_ids(errors: list[CheckIssue]) -> None:
             if not isinstance(row_id, str) or not row_id:
                 errors.append(CheckIssue(rel(graph), "graph-id", f"line {index}: missing id"))
                 continue
-            ids[row_id] = ids.get(row_id, 0) + 1
+            if row.get("status") != "superseded":
+                active[row_id] = active.get(row_id, 0) + 1
     except Exception as exc:  # noqa: BLE001
         errors.append(CheckIssue(rel(graph), "graph-jsonl", str(exc)))
         return
-    duplicates = sorted(row_id for row_id, count in ids.items() if count > 1)
+    duplicates = sorted(row_id for row_id, count in active.items() if count > 1)
     if duplicates:
         errors.append(CheckIssue(rel(graph), "graph-duplicate-id", ", ".join(duplicates[:20])))
 
