@@ -35,7 +35,7 @@ Date: 2026-06-18
 | `lazy_check_positive_json` | `lazy check --files .lazy-harness/fixtures/project-map-v2/example-node.json --format=json` | Exits 0, reports `ok: true`, `fullRegression: false`, and checks the explicit fixture. |
 | `lazy_check_negative_json` | temporary malformed JSON under host root | Exits non-zero and reports `json-parse` without running full self-test. |
 | `lazy_check_root_bound` | explicit absolute path outside host root | Exits non-zero and reports `root-bound`. |
-| `lazy_check_manifest_and_graph` | explicit `init-categories.json` / `graph.jsonl` | Runs manifest path/glob and graph duplicate-id checks when those files are selected. |
+| `lazy_check_manifest_and_graph` | explicit `init-categories.json` / `graph.jsonl` | Runs manifest path/glob and graph duplicate-id checks when those files are selected; a same-id group with at most one active row plus `status: superseded` history is a legitimate trail (progressive-knowledge-graph SDD), only 2+ active rows sharing an id fail. |
 | `lazy_test_still_full_gate` | SDD/TDD text | Records state that `lazy check` is not a full regression replacement and `lazy test` remains the final safety gate. |
 
 ## Acceptance assertions

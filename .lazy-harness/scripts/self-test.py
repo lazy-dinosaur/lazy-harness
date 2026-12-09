@@ -1590,6 +1590,30 @@ def check_fast_validation_tier_cli() -> None:
             fail("init categories missing fast validation tier sync record: " + expected)
     py_compile.compile(str(script), doraise=True)
 
+    # Graph id check follows the progressive-knowledge-graph supersede-trail rule (same as graph-hygiene.ts):
+    # 1 active + superseded history is fine, 2+ active rows sharing an id is a duplicate (graph migration 2026-11-14).
+    import importlib.util as _ilu
+    _spec = _ilu.spec_from_file_location("lazy_check_graph_ids", script)
+    _lazy_check = _ilu.module_from_spec(_spec)
+    sys.modules["lazy_check_graph_ids"] = _lazy_check  # dataclasses resolve the module through sys.modules
+    _spec.loader.exec_module(_lazy_check)
+    with tempfile.TemporaryDirectory(prefix="lazy-check-graph-") as tmp:
+        lazy_dir = pathlib.Path(tmp)
+        (lazy_dir / "knowledge").mkdir()
+        graph = lazy_dir / "knowledge" / "graph.jsonl"
+        _lazy_check.LAZY = lazy_dir
+        cases = (
+            ([{"id": "a"}, {"id": "a", "status": "superseded", "supersededBy": "b"}, {"id": "b"}], []),
+            ([{"id": "a", "status": "superseded"}, {"id": "a", "status": "superseded"}], []),
+            ([{"id": "a"}, {"id": "a"}, {"id": "a", "status": "superseded"}], ["graph-duplicate-id"]),
+        )
+        for rows, expected in cases:
+            graph.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+            issues: list = []
+            _lazy_check.check_graph_ids(issues)
+            if [i.check for i in issues] != expected:
+                fail("lazy check graph id supersede-trail rule broken: " + json.dumps(rows) + " -> " + json.dumps([i.check for i in issues]))
+
     positive = subprocess.run(
         [
             str(LAZY / "bin" / "lazy"),
