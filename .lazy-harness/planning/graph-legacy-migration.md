@@ -1,6 +1,6 @@
 # Graph Legacy-Schema Migration
 
-Status: in progress (batch 1 applied)
+Status: in progress (batches 1-2 applied, batch 3 proposed)
 Date: 2026-11-14
 Skill: `packages/lazy-harness-pi/skills/lazy-graph-migrate/SKILL.md`
 Graph: `.lazy-harness/knowledge/graph.jsonl`
@@ -37,4 +37,29 @@ KEEP rows stay untouched and keep appearing as shape-only candidates; the count 
 | 199 | `kg_sdd_response_rule_audit_spec` | KEEP | SDD active and still defines the journal/audit |
 | 200 | `kg_response_rule_audit_journal_impl` | SUPERSEDE | hook is pointer-only and writes no surfaced digest rows; SDD Must reads the journal only from explicit digest/dogfood paths |
 
-Next: batch 2 = lines 202-215 (response audit chain, phase 5/6 rule lifecycle rows), then the remaining legacy rows, then the 25 missing-path rows.
+Status after batch 1: knowledge PR #63 merged; before it, lazy-harness PR #62 fixed `lazy-check.py check_graph_ids` to accept a same-id supersede trail (it flagged every repeated id, unlike graph-hygiene and the SDD).
+
+### Batch 2 (user "추천대로 해줘", 2026-11-14) — lines 201-205, 207-211: all KEEP, no graph change
+
+| Line | Id | Evidence |
+|---|---|---|
+| 201 | `kg_response_rule_audit_hook_chain` | `on-response-completed.sh` calls `check-response-rule-audit.py` |
+| 202 | `kg_response_rule_audit_shadow_chain` | `lifecycle-check.py` `HELPERS` lists the helper |
+| 203, 204 | `kg_response_rule_audit_tdd_record`, `kg_response_rule_audit_self_test` | `check_response_rule_audit_from_surfaced_digest` exists |
+| 205, 207 | `kg_phase5_rule_action_boundary_superseded`, `kg_phase5_legacy_boundary_noop` | no-op helper with `main` exists |
+| 208 | `kg_phase5_adr0039_superseded` | ADR 0039 and 0041 both exist |
+| 209-211 | phase 5 rule lifecycle rows | `check_rule_action_boundary_legacy_no_project_policy` exists |
+
+### Batch 3 (proposal, awaiting user approval) — lines 212-217, 247, 248, 295-303, 643, 644: all KEEP
+
+| Lines | Evidence |
+|---|---|
+| 212 | both helpers exist (action-boundary shim → response audit) |
+| 213-217 | guidance-ladder SDD has `## Hard-stop promotion criteria` (line 64); `hard-stop-promotion-audit.py`, `check_guidance_ladder_hard_stop_promotion` exist; manifest lists the SDD (line 494) |
+| 247, 248 | manifest lists `tests/response-rule-audit.md`; the self-test exists |
+| 295-297 | `project-navigation.md`, `feature-navigation.xml`, `record-index.ts`, `check_source_feature_navigation_phase3` exist |
+| 298, 299 | context-tier SDD and `check_context_tier_manifest_phase4` exist |
+| 300-303 | evidence-capsule SDD, template, `check_evidence_capsule_standard_phase5`, `lazy-evidence-capsule` in `capabilities.json` exist |
+| 643, 644 | `pi-agent-package.md`, README macOS/Linux dependency lines; `install.sh` `require_command git` (lines 122-182) |
+
+After batch 3 every legacy-schema candidate has a verdict (35 candidates remain listed by shape: 33 KEEP + the 2 superseded ids are retired). Next: the 25 missing-path rows (FIX / ADD / SUPERSEDE).
