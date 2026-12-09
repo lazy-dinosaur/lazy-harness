@@ -67,7 +67,7 @@ The command detects:
 - rows missing a string `id`
 - duplicate `id` values
 - comma-joined path strings in `path`, `file`, `sourcePath`, `targetPath`, evidence paths, or graph link targets
-- host-relative paths that do not exist in either host or source
+- host-relative paths that do not exist in either host or source (a `file#symbol` / `file#heading` reference checks the file part only)
 - source-only paths that exist in framework source but are not installed into the host
 
 ## Non-goals

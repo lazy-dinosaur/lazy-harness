@@ -8547,6 +8547,7 @@ def check_graph_hygiene_cli() -> None:
             '{"id":"comma","path":".lazy-harness/domain/a.md,.lazy-harness/domain/b.md"}\n'
             '{"id":"evidence","evidence":[{"path":".lazy-harness/domain/evidence-missing.md"}],"links":[{"target":".lazy-harness/domain/link-missing.md"}]}\n'
             '{"id":"framework","path":".lazy-harness/domain/framework-only.md"}\n'
+            '{"id":"anchor","links":[{"target":".lazy-harness/domain/existing.md#section"},{"target":".lazy-harness/domain/gone.md#symbol"}]}\n'
             'not-json\n',
             encoding="utf-8",
         )
@@ -8573,11 +8574,11 @@ def check_graph_hygiene_cli() -> None:
         if result.get("mode") != "graph-hygiene.inspect" or result.get("ok") is not False:
             fail("graph-hygiene mode/ok changed")
         expected = {
-            "rows": 7,
+            "rows": 8,
             "invalidRows": 1,
             "duplicateIds": 1,
             "missingIds": 1,
-            "missingPaths": 5,
+            "missingPaths": 6,  # +1: file#anchor checks the file part, so existing.md#section is fine and gone.md#symbol is missing
             "sourceOnlyPaths": 1,
             "commaJoinedPaths": 1,
         }
@@ -8617,7 +8618,7 @@ def check_graph_hygiene_cli() -> None:
         )
         if cli_completed.returncode != 0:
             fail("lazy graph-hygiene dispatcher failed:\n" + cli_completed.stdout + cli_completed.stderr)
-        if json.loads(cli_completed.stdout).get("summary", {}).get("rows") != 7:
+        if json.loads(cli_completed.stdout).get("summary", {}).get("rows") != 8:
             fail("lazy graph-hygiene dispatcher should pass args through")
         # --migration-plan: read-only proposals for legacy-schema rows + ADR-0050-removed refs
         graph2 = root / ".lazy-harness" / "knowledge" / "graph2.jsonl"
